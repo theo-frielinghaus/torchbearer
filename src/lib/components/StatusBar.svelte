@@ -1,0 +1,51 @@
+<script lang="ts">
+	import type { DangerLevel } from '$lib/types';
+
+	interface Props {
+		timer: string;
+		round: number;
+		dangerLevel: DangerLevel;
+		combatMode: boolean;
+	}
+
+	let { timer, round, dangerLevel, combatMode }: Props = $props();
+
+	const tint: Record<DangerLevel, string> = {
+		safe: 'bg-emerald-700',
+		unsafe: 'bg-amber-600',
+		risky: 'bg-orange-700',
+		deadly: 'bg-red-800'
+	};
+</script>
+
+<header
+	class="flex items-center gap-4 px-4 pt-[env(safe-area-inset-top)] text-white {tint[dangerLevel]}"
+>
+	<span class="min-h-14 py-3 font-mono text-2xl font-bold tabular-nums">{timer}</span>
+	<span class="text-lg font-semibold">Round {round}</span>
+	<span class="text-lg font-semibold capitalize">{dangerLevel}</span>
+	{#if combatMode}
+		<span class="text-2xl" role="img" aria-label="Combat mode">⚔</span>
+	{/if}
+	<button
+		type="button"
+		class="ml-auto flex size-12 items-center justify-center rounded-full hover:bg-white/20"
+		aria-label="Settings"
+	>
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			class="size-7"
+		>
+			<circle cx="12" cy="12" r="3" />
+			<path
+				d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+			/>
+		</svg>
+	</button>
+</header>
