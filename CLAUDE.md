@@ -1,4 +1,4 @@
-# TorchBearer 
+# TorchBearer
 
 A tool for game masters to run a live Shadowdark session at the table: torch
 countdown, round tracking, random encounters.
@@ -101,31 +101,31 @@ export type DangerLevel = 'safe' | 'unsafe' | 'risky' | 'deadly';
 export type TorchMode = 'standard' | 'blitz'; // 60 min / 30 min
 
 export interface TorchState {
-  mode: TorchMode;
-  endsAt: number | null; // epoch ms, set while running
-  pausedRemainingMs: number | null; // set while paused
+	mode: TorchMode;
+	endsAt: number | null; // epoch ms, set while running
+	pausedRemainingMs: number | null; // set while paused
 }
 
 export interface Effect {
-  id: string;
-  name: string;
-  remaining: number; // rounds left
+	id: string;
+	name: string;
+	remaining: number; // rounds left
 }
 
 export interface Note {
-  round: number;
-  text: string;
+	round: number;
+	text: string;
 }
 
 export interface SessionState {
-  dangerLevel: DangerLevel;
-  round: number;
-  combatMode: boolean;
-  effects: Effect[];
-  notes: Note[];
-  roundsSinceCheck: number;
-  torch: TorchState;
-  history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
+	dangerLevel: DangerLevel;
+	round: number;
+	combatMode: boolean;
+	effects: Effect[];
+	notes: Note[];
+	roundsSinceCheck: number;
+	torch: TorchState;
+	history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
 }
 ```
 
@@ -174,19 +174,19 @@ A single value and a range are the same data shape: a single entry is
 
 ```ts
 export interface EncounterEntry {
-  id: string;
-  min: number;
-  max: number;
-  text: string;
-  oneShot: boolean; // struck through after confirmation
-  used: boolean;
+	id: string;
+	min: number;
+	max: number;
+	text: string;
+	oneShot: boolean; // struck through after confirmation
+	used: boolean;
 }
 
 export interface EncounterTable {
-  id: string;
-  name: string;
-  dice: string; // e.g. '2d6'
-  entries: EncounterEntry[];
+	id: string;
+	name: string;
+	dice: string; // e.g. '2d6'
+	entries: EncounterEntry[];
 }
 ```
 
