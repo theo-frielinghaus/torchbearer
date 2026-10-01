@@ -38,8 +38,8 @@ This is not a campaign manager. All data lives only for the current session.
 src/
   routes/
     +layout.ts            ssr = false, prerender = false
-    +layout.svelte        status bar, tab bar, banners
-    +page.svelte          active module columns
+    +layout.svelte        status bar, banners
+    +page.svelte          active module columns, tab bar
   lib/
     stores/
       session.svelte.ts   global session state
