@@ -1,0 +1,283 @@
+# TorchBearer 
+
+A tool for game masters to run a live Shadowdark session at the table: torch
+countdown, round tracking, random encounters.
+
+This is not a campaign manager. All data lives only for the current session.
+
+## Principles
+
+- **No backend.** The server only serves static files. No API, no database, no
+  server-side logic.
+- **No persistence beyond the session.** Data loss is explicitly accepted. No
+  IndexedDB, no sync, no recovery after reload. `localStorage` is used only for
+  settings (active modules, timer defaults) and encounter tables (including
+  their `used` flags), never for session data.
+- **Usable at the table.** Mostly used on a phone, often one-handed, often under
+  time pressure. Large touch targets, high contrast, no nested menus for
+  frequent actions.
+- **Stay small.** Few users, limited scope. No speculative abstraction, no
+  library for something that is twenty lines of code.
+
+## Stack
+
+- SvelteKit as a pure SPA: `adapter-static` with `fallback: 'index.html'`,
+  `ssr = false` and `prerender = false` in the root `+layout.ts`. No server
+  routes, no `+page.server.ts`, no form actions.
+- TypeScript in strict mode
+- Vite as build tool
+- No state management framework: Svelte 5 runes (`$state` in `.svelte.ts`
+  files) are enough. No `writable` stores.
+- Tailwind for styling. No component library.
+- Use the Svelte version the project template pins in `package.json`. Do not
+  migrate between major versions without asking.
+
+## Structure
+
+```
+src/
+  routes/
+    +layout.ts            ssr = false, prerender = false
+    +layout.svelte        status bar, tab bar, banners
+    +page.svelte          active module columns
+  lib/
+    stores/
+      session.svelte.ts   global session state
+      settings.svelte.ts  persisted settings
+    modules/
+      torch/
+      rounds/
+      encounters/
+    components/           components shared by several modules
+    dice.ts               dice logic
+    types.ts              shared types
+```
+
+State transitions are pure functions in plain `.ts` files. The `.svelte.ts`
+files only hold `$state` and call those functions.
+
+Modules do not know about each other. They communicate only through
+`stores/session.svelte.ts`.
+
+Everything in `lib/components/` is module-agnostic and must not know about the
+torch timer, the round tracker or the encounter roller. A shared component
+displays a value, it does not interpret it. If a component starts interpreting
+`dangerLevel` instead of rendering it, it is in the wrong place.
+
+Anything used by only one module lives inside that module's folder, for example
+`modules/rounds/EffectList.svelte`.
+
+## Module boundaries
+
+This is the most important rule in the project. Every module can be switched off
+in the settings and must work without the others.
+
+**TorchTimer** owns: `torch` (countdown, pause, reset, mode: 60 min / blitz
+30 min). When the timer expires it writes `dangerLevel = 'deadly'` to the
+store, without checking whether the RoundTracker is active. Resetting the torch
+does not change `dangerLevel`.
+
+**RoundTracker** owns: round counter, danger level, effect list, notes, combat
+mode, undo, and the encounter check roll itself. The check belongs here, not in
+the EncounterRoller: someone using only the RoundTracker still needs to know
+that a roll is due, and will roll by hand.
+
+**EncounterRoller** owns: what the encounter is, once it is established that one
+happens. It never decides whether one happens. It also owns the encounter
+tables and their persistence.
+
+Write access rule: every field in the session store has exactly one module that
+may set it. All others only read. Exceptions must be documented in the store.
+
+Exceptions:
+
+- TorchTimer may set `dangerLevel` to `'deadly'` when the torch expires.
+
+## Session store
+
+```ts
+export type DangerLevel = 'safe' | 'unsafe' | 'risky' | 'deadly';
+
+export type TorchMode = 'standard' | 'blitz'; // 60 min / 30 min
+
+export interface TorchState {
+  mode: TorchMode;
+  endsAt: number | null; // epoch ms, set while running
+  pausedRemainingMs: number | null; // set while paused
+}
+
+export interface Effect {
+  id: string;
+  name: string;
+  remaining: number; // rounds left
+}
+
+export interface Note {
+  round: number;
+  text: string;
+}
+
+export interface SessionState {
+  dangerLevel: DangerLevel;
+  round: number;
+  combatMode: boolean;
+  effects: Effect[];
+  notes: Note[];
+  roundsSinceCheck: number;
+  torch: TorchState;
+  history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
+}
+```
+
+### Torch
+
+- Running: `endsAt` is set. Paused: `pausedRemainingMs` is set. Idle: both are
+  `null`. Expired: `endsAt <= now`.
+- Remaining time is always computed from `Date.now()`, never decremented per
+  tick.
+
+### Encounter check
+
+| Danger level | Interval (rounds) |
+| ------------ | ----------------- |
+| safe         | never             |
+| unsafe       | 3                 |
+| risky        | 2                 |
+| deadly       | 1                 |
+
+- A check is due when `roundsSinceCheck >= interval` of the current level.
+- During combat mode, rounds do not count towards the check:
+  `roundsSinceCheck` stays frozen until combat mode ends.
+- `roundsSinceCheck` resets to 0 after a check.
+
+### Undo
+
+Undo is a snapshot stack, not a diff. At session scale this is not a
+performance concern.
+
+- Clicking "next round" pushes a snapshot of the end of the current round to
+  `history`. Undo pops it and restores it, so notes and effects added during
+  that round are kept. Anything changed after the round change is lost.
+- Undo restores `dangerLevel` as the snapshot holds it.
+- Torch state is not part of the snapshot. Undo never touches the timer.
+
+### Effects
+
+- `remaining` is decremented on round change.
+- At 0 an effect shows as expired and triggers a banner.
+- Expired effects are removed on the following round change.
+
+## Encounter tables
+
+A single value and a range are the same data shape: a single entry is
+`min === max`. No two code paths.
+
+```ts
+export interface EncounterEntry {
+  id: string;
+  min: number;
+  max: number;
+  text: string;
+  oneShot: boolean; // struck through after confirmation
+  used: boolean;
+}
+
+export interface EncounterTable {
+  id: string;
+  name: string;
+  dice: string; // e.g. '2d6'
+  entries: EncounterEntry[];
+}
+```
+
+- Lookup: `entries.find(e => roll >= e.min && roll <= e.max)`
+- `oneShot: true` means the entry is struck through once the encounter is
+  confirmed. Wide ranges are usually repeatable, narrow ones often unique. The
+  user decides when creating the entry.
+- Tables are stored in `localStorage`, including `used`. Struck-through entries
+  stay struck across sessions. The editor offers a "reset used" action.
+- Gaps and overlaps are validated by the editor on save, not by the roll logic
+  at runtime.
+- The frontend hardcodes `dice` to `'2d6'` for now. The data structure and the
+  dice logic must not assume it.
+
+## UI conventions
+
+- Status bar at the top, identical on all widths: timer, round, danger level,
+  combat mode, settings.
+- Danger level tints the whole status bar. Combat mode is an icon, not a second
+  colored surface: two simultaneous color signals become unreadable.
+- Mobile: tab bar at the bottom. Module icons carry state (red torch when the
+  timer has expired, counter badge on the encounter tab when a check is due).
+  With two active modules the bar has two columns, with one module it
+  disappears.
+- Wide screens: all active modules side by side as columns.
+- Notices are banners, not toasts. Order: encounter, torch, effects. Collapse
+  from the third one on.
+  - Banners are derived from state (check due, torch out, expired effects).
+    No module owns them.
+  - Dismissed banners are tracked in UI state, not in the session store.
+  - A banner stays until dismissed or until the next round starts. If the
+    RoundTracker is off, it stays until dismissed.
+- Expired effects stay visible until the next round change.
+- "Next round" is the only filled button and is clearly larger than everything
+  else.
+- Anything configurational lives in the settings modal. The main area shows only
+  what is needed during play. Exception: notes export belongs in the
+  RoundTracker. Its format is decided when the RoundTracker is built.
+
+## Conventions
+
+- Strict TypeScript. No `any`. Prefer union types over enums.
+- Svelte components use `<script lang="ts">`.
+- Run the type check (`npm run check`) before considering a change done.
+- Everything is English: UI texts, code, identifiers, comments, commit
+  messages and documentation. This is an international project for an
+  international audience.
+- Keep all UI strings in plain English. Do not add an i18n framework.
+- Comments only where a decision is not obvious.
+
+## Testing
+
+Logic is developed test-first. UI is not.
+
+- Test runner: Vitest, in node only. `npm test` runs the unit tests.
+- No browser, component, visual or end-to-end tests. UI is checked in the
+  browser by hand.
+- Keep logic in plain `.ts` files (dice, table validation, encounter check,
+  effect countdown, undo, store transitions), not inside `.svelte` components,
+  so it can be tested without rendering anything.
+- Workflow for new logic:
+  1. Write the tests first, then stop and wait for review.
+  2. The tests are the spec. Once they are reviewed and committed, implement
+     until they pass.
+  3. Never change, delete, skip or weaken a test to make it pass. If a test
+     looks wrong, say so and ask.
+- Tests cover rules, not trivia: edge cases such as an expiring effect at 0,
+  combat mode freezing the encounter check, undo on round 1, ranges with
+  gaps or overlaps.
+- Dice tests must be deterministic: inject the random source instead of
+  calling `Math.random` directly.
+- `src/demo.spec.ts` is a template placeholder. Delete it together with the
+  first real test.
+
+## Working style
+
+- One module at a time, each complete before the next begins. Order:
+  TorchTimer, RoundTracker, EncounterRoller.
+- Before larger changes, state the planned approach first instead of starting
+  right away.
+- Keep changes small enough to review in a diff.
+- Do not restructure existing code without asking.
+- Do not add a dependency without justifying it.
+
+## Explicitly later
+
+Do not prepare for these, do not design around them, do not leave TODOs for
+them: TreasureRoller, CombatTracker, ExpTracker, multi-device sync, user
+accounts, PWA/offline support, Screen Wake Lock.
+
+The LLM mode of the EncounterRoller is planned but disabled for now. When it
+comes, it will use the user's own API key from the settings, called directly
+from the client: no proxy, no central key. The key is not part of the current
+settings.
