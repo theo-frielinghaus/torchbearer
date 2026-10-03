@@ -49,6 +49,7 @@ src/
       rounds/
       encounters/
     components/           components shared by several modules
+    danger.ts             effective danger level
     dice.ts               dice logic
     types.ts              shared types
 ```
@@ -70,7 +71,7 @@ Modules do not know about each other. They communicate only through
 Everything in `lib/components/` is module-agnostic and must not know about the
 torch timer, the round tracker or the encounter roller. A shared component
 displays a value, it does not interpret it. If a component starts interpreting
-`dangerLevel` instead of rendering it, it is in the wrong place.
+the danger level instead of rendering it, it is in the wrong place.
 
 Anything used by only one module lives inside that module's folder, for example
 `modules/rounds/EffectList.svelte`.
@@ -81,12 +82,12 @@ This is the most important rule in the project. Every module can be switched off
 in the settings and must work without the others.
 
 **TorchTimer** owns: `torch` (countdown, pause, reset, adjust, mode: 60 min /
-blitz 30 min). When the timer expires it writes `dangerLevel = 'deadly'` to the
-store, without checking whether the RoundTracker is active. Resetting the torch
-does not change `dangerLevel`.
+blitz 30 min, and whether the torch is out). It never writes the danger level.
+While the torch is out, the effective danger level is `'deadly'` (see
+[Danger level](#danger-level)), whether or not the RoundTracker is active.
 
-**RoundTracker** owns: round counter, danger level, effect list, notes, combat
-mode, undo, and the encounter check roll itself. The check belongs here, not in
+**RoundTracker** owns: round counter, base danger level, effect list, notes,
+combat mode, undo, and the encounter check roll itself. The check belongs here, not in
 the EncounterRoller: someone using only the RoundTracker still needs to know
 that a roll is due, and will roll by hand.
 
@@ -96,10 +97,7 @@ tables and their persistence.
 
 Write access rule: every field in the session store has exactly one module that
 may set it. All others only read. Exceptions must be documented in the store.
-
-Exceptions:
-
-- TorchTimer may set `dangerLevel` to `'deadly'` when the torch expires.
+There are currently none.
 
 ## Session store
 
@@ -112,6 +110,7 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
+	burnedOut: boolean; // expired, as last seen by the tick
 }
 
 export interface Effect {
@@ -126,7 +125,7 @@ export interface Note {
 }
 
 export interface SessionState {
-	dangerLevel: DangerLevel;
+	baseDangerLevel: DangerLevel;
 	round: number;
 	combatMode: boolean;
 	effects: Effect[];
@@ -137,11 +136,26 @@ export interface SessionState {
 }
 ```
 
+### Danger level
+
+The RoundTracker sets the base level. The level that counts (status bar tint,
+encounter check interval) is the effective one, computed by
+`effectiveDanger()` in `lib/danger.ts`:
+
+- Torch out: `'deadly'`, whatever the base level is.
+- Otherwise: the base level.
+
+Relighting the torch therefore returns to the base level without anyone writing
+it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
+
 ### Torch
 
 - Running: `endsAt` is set. Paused: `pausedRemainingMs` is set. Idle: both are
   `null`. Expired: `endsAt <= now`.
 - Remaining time is always computed from `now`, never decremented per tick.
+- `burnedOut` mirrors "expired" for readers without a clock: the tick sets it
+  from the current status, reset clears it. Other modules read `burnedOut`,
+  never `endsAt`.
 - Adjusting adds or subtracts time on a running or paused torch. It is a meta
   correction by the GM (e.g. forgot to pause), not an in-game effect: there is
   no in-game way to restore a torch.
@@ -160,7 +174,7 @@ export interface SessionState {
 | risky        | 2                 |
 | deadly       | 1                 |
 
-- A check is due when `roundsSinceCheck >= interval` of the current level.
+- A check is due when `roundsSinceCheck >= interval` of the effective level.
 - During combat mode, rounds do not count towards the check:
   `roundsSinceCheck` stays frozen until combat mode ends.
 - `roundsSinceCheck` resets to 0 after a check.
@@ -173,7 +187,7 @@ performance concern.
 - Clicking "next round" pushes a snapshot of the end of the current round to
   `history`. Undo pops it and restores it, so notes and effects added during
   that round are kept. Anything changed after the round change is lost.
-- Undo restores `dangerLevel` as the snapshot holds it.
+- Undo restores `baseDangerLevel` as the snapshot holds it.
 - Torch state is not part of the snapshot. Undo never touches the timer.
 
 ### Effects
@@ -220,8 +234,15 @@ export interface EncounterTable {
 
 - Status bar at the top, identical on all widths: timer, round, danger level,
   combat mode, settings.
-- Danger level tints the whole status bar. Combat mode is an icon, not a second
-  colored surface: two simultaneous color signals become unreadable.
+- The effective danger level tints the whole status bar. Combat mode is an
+  icon, not a second colored surface: two simultaneous color signals become
+  unreadable.
+- Darkness (torch out) is shown as icon and text, not as color:
+  - Status bar: the timer slot shows an extinguished-torch icon and
+    "Darkness" instead of `00:00`, with a slow, gentle pulse (no blinking).
+    No pulse under `prefers-reduced-motion`.
+  - TorchTimer module: its own area turns dark, with a short reminder of what
+    darkness means for play.
 - Mobile: tab bar at the bottom. Module icons carry state (red torch when the
   timer has expired, counter badge on the encounter tab when a check is due).
   With two active modules the bar has two columns, with one module it

@@ -6,6 +6,7 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
+	burnedOut: boolean; // expired, as last seen by the tick
 }
 
 export interface Effect {
@@ -20,7 +21,7 @@ export interface Note {
 }
 
 export interface SessionState {
-	dangerLevel: DangerLevel;
+	baseDangerLevel: DangerLevel;
 	round: number;
 	combatMode: boolean;
 	effects: Effect[];

@@ -3,14 +3,14 @@ import type { TorchState } from '$lib/types';
 import {
 	TORCH_DURATION_MS,
 	adjust,
-	expiredBetween,
 	formatRemaining,
 	getRemainingMs,
 	getStatus,
 	pause,
 	reset,
 	setMode,
-	start
+	start,
+	tick
 } from './torch';
 
 const MIN = 60_000;
@@ -21,21 +21,27 @@ const T0 = 1_000_000;
 const idle = (mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt: null,
-	pausedRemainingMs: null
+	pausedRemainingMs: null,
+	burnedOut: false
 });
 const running = (endsAt: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt,
-	pausedRemainingMs: null
+	pausedRemainingMs: null,
+	burnedOut: false
 });
 const paused = (remaining: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt: null,
-	pausedRemainingMs: remaining
+	pausedRemainingMs: remaining,
+	burnedOut: false
 });
-// Expired has no shape of its own: it is a running torch whose endsAt has
-// passed. This one ran out a minute before T0, so pass T0 as `now`.
-const expired = (mode: TorchState['mode'] = 'standard'): TorchState => running(T0 - MIN, mode);
+// Expired is a running torch whose endsAt has passed, with `burnedOut` set as the
+// tick leaves it. This one ran out a minute before T0, so pass T0 as `now`.
+const expired = (mode: TorchState['mode'] = 'standard'): TorchState => ({
+	...running(T0 - MIN, mode),
+	burnedOut: true
+});
 
 describe('durations', () => {
 	it('standard is 60 minutes, blitz is 30 minutes', () => {
@@ -153,6 +159,10 @@ describe('reset', () => {
 	])('returns to idle from %s and keeps the mode', (_, torch) => {
 		expect(reset(torch)).toEqual(idle('blitz'));
 	});
+
+	it('clears burnedOut, so the effective danger level returns to the base level', () => {
+		expect(reset(expired()).burnedOut).toBe(false);
+	});
 });
 
 describe('setMode', () => {
@@ -201,7 +211,7 @@ describe('adjust', () => {
 		it('does not expire the torch when reaching 0', () => {
 			const adjusted = adjust(running(T0 + 3 * MIN), -5 * MIN, T0);
 			expect(getStatus(adjusted, T0)).toBe('paused');
-			expect(expiredBetween(adjusted, T0, T0 + 1000)).toBe(false);
+			expect(tick(adjusted, T0 + MIN).burnedOut).toBe(false);
 		});
 	});
 
@@ -235,34 +245,32 @@ describe('adjust', () => {
 	});
 });
 
-// The caller remembers the time of its previous tick. The torch writes
-// dangerLevel = 'deadly' only on the tick where expiry happens, so a later
-// change of the danger level is not overwritten on every tick.
-describe('expiredBetween', () => {
-	it('is true on the tick that crosses endsAt', () => {
-		expect(expiredBetween(running(T0), T0 - 1000, T0 + 1000)).toBe(true);
+// The tick mirrors "expired" into `burnedOut`, so modules without a clock can read it.
+describe('tick', () => {
+	it('sets burnedOut exactly at endsAt', () => {
+		expect(tick(running(T0), T0)).toEqual({ ...running(T0), burnedOut: true });
 	});
 
-	it('is true when the tick lands exactly on endsAt', () => {
-		expect(expiredBetween(running(T0), T0 - 1000, T0)).toBe(true);
+	it('sets burnedOut after endsAt, also after a long gap (e.g. phone was locked)', () => {
+		expect(tick(running(T0), T0 + 30 * MIN).burnedOut).toBe(true);
 	});
 
-	it('is false on the tick before endsAt', () => {
-		expect(expiredBetween(running(T0), T0 - 2000, T0 - 1)).toBe(false);
+	it('keeps burnedOut set on later ticks', () => {
+		const torch = expired();
+		expect(tick(torch, T0)).toEqual(torch);
+		expect(tick(torch, T0 + 10 * MIN)).toEqual(torch);
 	});
 
-	it('is false on every tick after the expiring one', () => {
-		expect(expiredBetween(running(T0), T0, T0 + 1000)).toBe(false);
-		expect(expiredBetween(running(T0), T0 + 1000, T0 + 2000)).toBe(false);
+	it('leaves burnedOut unset while burning, including just before endsAt', () => {
+		expect(tick(running(T0), T0 - 1)).toEqual(running(T0));
 	});
 
-	it('is true once after a long gap between ticks (e.g. phone was locked)', () => {
-		expect(expiredBetween(running(T0), T0 - 30 * MIN, T0 + 10 * MIN)).toBe(true);
-	});
-
-	it('is false while idle or paused', () => {
-		expect(expiredBetween(idle(), T0, T0 + 120 * MIN)).toBe(false);
-		expect(expiredBetween(paused(1000), T0, T0 + 120 * MIN)).toBe(false);
+	it.each([
+		['idle', idle()],
+		['paused', paused(10 * MIN)],
+		['paused at 0', paused(0)]
+	])('leaves burnedOut unset while %s', (_, torch) => {
+		expect(tick(torch, T0 + 120 * MIN)).toEqual(torch);
 	});
 });
 
