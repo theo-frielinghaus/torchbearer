@@ -53,8 +53,16 @@ src/
     types.ts              shared types
 ```
 
-State transitions are pure functions in plain `.ts` files. The `.svelte.ts`
-files only hold `$state` and call those functions.
+Business logic is pure functions in plain `.ts` files: same input, same output,
+no side effects.
+
+- No mutation: a transition takes the old state and returns a new one.
+- No hidden inputs: time and randomness are parameters. Time-dependent logic
+  takes `now`, dice take the random source. Never call `Date.now()` or
+  `Math.random()` inside logic.
+- The side effects live at the edge: the `.svelte.ts` files hold `$state`, read
+  `Date.now()` once per tick or action, call the pure functions and assign the
+  result. They contain no rules of their own.
 
 Modules do not know about each other. They communicate only through
 `stores/session.svelte.ts`.
@@ -249,8 +257,12 @@ Logic is developed test-first. UI is not.
   so it can be tested without rendering anything.
 - Workflow for new logic:
   1. Write the tests first, then stop and wait for review.
+  - Never commit tests by yourself. The commit is the confirmation for you the test got reviewed.
   2. The tests are the spec. Once they are reviewed and committed, implement
      until they pass.
+     - Before reporting that tests pass, run npm test unfiltered and report the summary line.
+     - When filtering for test failures filter the test logs not only for "error", but also "failure" (case-insensitive)
+  - Only run tests if the tests got commited and the actual implementation is in git changes
   3. Never change, delete, skip or weaken a test to make it pass. If a test
      looks wrong, say so and ask.
 - Tests cover rules, not trivia: edge cases such as an expiring effect at 0,
