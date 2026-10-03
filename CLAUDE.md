@@ -80,8 +80,8 @@ Anything used by only one module lives inside that module's folder, for example
 This is the most important rule in the project. Every module can be switched off
 in the settings and must work without the others.
 
-**TorchTimer** owns: `torch` (countdown, pause, reset, mode: 60 min / blitz
-30 min). When the timer expires it writes `dangerLevel = 'deadly'` to the
+**TorchTimer** owns: `torch` (countdown, pause, reset, adjust, mode: 60 min /
+blitz 30 min). When the timer expires it writes `dangerLevel = 'deadly'` to the
 store, without checking whether the RoundTracker is active. Resetting the torch
 does not change `dangerLevel`.
 
@@ -141,8 +141,15 @@ export interface SessionState {
 
 - Running: `endsAt` is set. Paused: `pausedRemainingMs` is set. Idle: both are
   `null`. Expired: `endsAt <= now`.
-- Remaining time is always computed from `Date.now()`, never decremented per
-  tick.
+- Remaining time is always computed from `now`, never decremented per tick.
+- Adjusting adds or subtracts time on a running or paused torch. It is a meta
+  correction by the GM (e.g. forgot to pause), not an in-game effect: there is
+  no in-game way to restore a torch.
+  - The UI offers ±1 and ±5 minutes; the logic accepts any amount.
+  - Capped at the full duration of the mode.
+  - Reaching 0 by subtracting pauses the torch at 0 instead of expiring it, so
+    an accidental tap can be undone by adding time back.
+  - Idle and expired torches cannot be adjusted.
 
 ### Encounter check
 
