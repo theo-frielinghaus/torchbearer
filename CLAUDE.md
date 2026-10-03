@@ -110,7 +110,7 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
-	burnedOut: boolean; // expired, as last seen by the tick
+	burnedOut: boolean; // set on expiry, cleared when a new torch is lit
 }
 
 export interface Effect {
@@ -145,7 +145,7 @@ encounter check interval) is the effective one, computed by
 - Torch out: `'deadly'`, whatever the base level is.
 - Otherwise: the base level.
 
-Relighting the torch therefore returns to the base level without anyone writing
+Lighting a new torch therefore returns to the base level without anyone writing
 it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
 
 ### Torch
@@ -153,9 +153,12 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
 - Running: `endsAt` is set. Paused: `pausedRemainingMs` is set. Idle: both are
   `null`. Expired: `endsAt <= now`.
 - Remaining time is always computed from `now`, never decremented per tick.
-- `burnedOut` mirrors "expired" for readers without a clock: the tick sets it
-  from the current status, reset clears it. Other modules read `burnedOut`,
-  never `endsAt`.
+- `burnedOut` makes "expired" readable without a clock. Other modules read
+  `burnedOut`, never `endsAt`.
+  - The tick sets it on expiry and never clears it.
+  - Reset ("New torch") keeps it: it stays dark until the new torch is lit.
+  - Lighting a torch (start from idle) clears it. Pausing never sets it, and
+    a session that has never had a torch lit is not dark.
 - Adjusting adds or subtracts time on a running or paused torch. It is a meta
   correction by the GM (e.g. forgot to pause), not an in-game effect: there is
   no in-game way to restore a torch.
