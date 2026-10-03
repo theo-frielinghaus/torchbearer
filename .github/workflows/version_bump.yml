@@ -1,0 +1,42 @@
+name: Version bump
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    name: Require version label
+    # skip PRs that were closed without merging
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exactly one version label
+        id: bump
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          COUNT=$(echo "$LABELS" | jq '[.[] | select(. == "major" or . == "minor" or . == "patch")] | length')
+          if [ "$COUNT" -ne 1 ]; then
+            echo "::error::PR needs exactly one of the labels: major, minor, patch (found $COUNT)"
+            exit 1
+          fi
+          TYPE=$(echo "$LABELS" | jq -r '.[] | select(. == "major" or . == "minor" or . == "patch")')
+          echo "type=$TYPE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: github.event.pull_request.merged == true
+        with:
+          ref: main
+
+      - name: Bump version, commit and tag
+        if: github.event.pull_request.merged == true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version ${{ steps.bump.outputs.type }} -m "Release %s"
+          git push --follow-tags
