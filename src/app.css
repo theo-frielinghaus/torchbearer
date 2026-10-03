@@ -1,1 +1,16 @@
 @import 'tailwindcss';
+
+@theme {
+	/* Slow and shallow on purpose: noticeable at a glance, not distracting for a whole session. */
+	--animate-darkness: darkness 3s ease-in-out infinite;
+
+	@keyframes darkness {
+		0%,
+		100% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0.55;
+		}
+	}
+}

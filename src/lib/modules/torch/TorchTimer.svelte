@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { session } from '$lib/stores/session.svelte';
 	import {
 		adjustTorch,
 		pauseTorch,
@@ -7,6 +8,8 @@
 		startTorch,
 		torchView
 	} from './torch.svelte';
+
+	const DARKNESS_TEXT = 'The torch is out. Total darkness.';
 
 	const MIN = 60_000;
 	const adjustments = [
@@ -20,29 +23,25 @@
 		idle: 'Not lit',
 		running: 'Burning',
 		paused: 'Paused',
-		expired: 'The torch is out'
+		expired: DARKNESS_TEXT
 	};
 
 	$effect(() => startTicking());
 
-	const button =
-		'min-h-14 rounded-xl border-2 border-stone-900 text-lg font-semibold active:bg-stone-200';
+	const dark = $derived(session.torch.burnedOut);
+	const button = $derived(
+		`min-h-14 rounded-xl border-2 text-lg font-semibold ${
+			dark ? 'border-stone-100 active:bg-stone-800' : 'border-stone-900 active:bg-stone-200'
+		}`
+	);
 </script>
 
-<section class="flex flex-col gap-6 p-4">
+<section class="flex flex-1 flex-col gap-6 p-4 {dark ? 'bg-stone-950 text-stone-100' : ''}">
 	<h2 class="text-xl font-bold">Torch Timer</h2>
 
 	<div class="text-center">
-		<p
-			class="font-mono text-7xl font-bold tabular-nums {torchView.status === 'expired'
-				? 'text-red-700'
-				: ''}"
-		>
-			{torchView.remaining}
-		</p>
-		<p class="mt-2 text-lg font-semibold {torchView.status === 'expired' ? 'text-red-700' : ''}">
-			{statusText[torchView.status]}
-		</p>
+		<p class="font-mono text-7xl font-bold tabular-nums">{torchView.remaining}</p>
+		<p class="mt-2 text-lg font-semibold">{statusText[torchView.status]}</p>
 	</div>
 
 	{#if torchView.status === 'idle'}
