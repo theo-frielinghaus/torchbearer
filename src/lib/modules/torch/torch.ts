@@ -34,7 +34,7 @@ export function pause(torch: TorchState, now: number): TorchState {
 }
 
 export function reset(torch: TorchState): TorchState {
-	return { mode: torch.mode, endsAt: null, pausedRemainingMs: null };
+	return { mode: torch.mode, endsAt: null, pausedRemainingMs: null, burnedOut: false };
 }
 
 export function setMode(torch: TorchState, mode: TorchMode, now: number): TorchState {
@@ -57,16 +57,12 @@ export function adjust(torch: TorchState, deltaMs: number, now: number): TorchSt
 }
 
 /**
- * True only for the tick whose window (previousTick, now] contains endsAt.
- *
- * The controller sets dangerLevel = 'deadly' when this is true. Checking
- * "is it expired?" instead would rewrite 'deadly' on every tick and override
- * any later change by the RoundTracker or undo. Consecutive windows never
- * overlap, so expiry fires exactly once, also after a long gap between ticks
- * (e.g. the phone was locked when the torch ran out).
+ * Mirrors "expired" into burnedOut, so other modules can read it without a
+ * clock. Returns the same object when nothing changed.
  */
-export function expiredBetween(torch: TorchState, previousTick: number, now: number): boolean {
-	return torch.endsAt !== null && previousTick < torch.endsAt && torch.endsAt <= now;
+export function tick(torch: TorchState, now: number): TorchState {
+	const burnedOut = getStatus(torch, now) === 'expired';
+	return burnedOut === torch.burnedOut ? torch : { ...torch, burnedOut };
 }
 
 /** mm:ss, rounding up so 00:00 only shows once the torch has expired. */

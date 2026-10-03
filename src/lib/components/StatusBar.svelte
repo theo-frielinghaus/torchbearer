@@ -6,9 +6,10 @@
 		round: number;
 		dangerLevel: DangerLevel;
 		combatMode: boolean;
+		darkness: boolean;
 	}
 
-	let { timer, round, dangerLevel, combatMode }: Props = $props();
+	let { timer, round, dangerLevel, combatMode, darkness }: Props = $props();
 
 	const tint: Record<DangerLevel, string> = {
 		safe: 'bg-emerald-700',
@@ -21,7 +22,32 @@
 <header
 	class="flex items-center gap-4 px-4 pt-[env(safe-area-inset-top)] text-white {tint[dangerLevel]}"
 >
-	<span class="min-h-14 py-3 font-mono text-2xl font-bold tabular-nums">{timer}</span>
+	{#if darkness}
+		<span
+			class="flex min-h-14 items-center gap-2 py-3 text-2xl font-bold motion-safe:animate-darkness"
+		>
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				class="size-7"
+				aria-hidden="true"
+			>
+				<!-- extinguished torch: handle, head, smoke -->
+				<path d="M7 21l5-8" />
+				<path d="M10.5 12.5l4.5-2.5 1.5 2.5-4.5 2.5z" />
+				<path d="M15 7c-1.2-1.2 1.2-2.3 0-4" />
+				<path d="M18.5 8c-1.2-1.2 1.2-2.3 0-4" />
+			</svg>
+			Darkness
+		</span>
+	{:else}
+		<span class="min-h-14 py-3 font-mono text-2xl font-bold tabular-nums">{timer}</span>
+	{/if}
 	<span class="text-lg font-semibold">Round {round}</span>
 	<span class="text-lg font-semibold capitalize">{dangerLevel}</span>
 	{#if combatMode}

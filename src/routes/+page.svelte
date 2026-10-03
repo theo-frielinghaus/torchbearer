@@ -4,11 +4,10 @@
 	import TorchTimer from '$lib/modules/torch/TorchTimer.svelte';
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
 	import EncounterRoller from '$lib/modules/encounters/EncounterRoller.svelte';
-
-	import { torchView } from '$lib/modules/torch/torch.svelte';
+	import { session } from '$lib/stores/session.svelte';
 
 	const tabs: { id: ModuleId; label: string; alert?: boolean }[] = $derived([
-		{ id: 'torch', label: 'Torch', alert: torchView.status === 'expired' },
+		{ id: 'torch', label: 'Torch', alert: session.torch.burnedOut },
 		{ id: 'rounds', label: 'Rounds' },
 		{ id: 'encounters', label: 'Encounters' }
 	]);
@@ -16,10 +15,18 @@
 	let active = $state<ModuleId>('torch');
 </script>
 
-<main class="flex-1 pb-20 lg:grid lg:grid-cols-3 lg:divide-x lg:divide-stone-300 lg:pb-0">
-	<div class={active === 'torch' ? 'block' : 'hidden lg:block'}><TorchTimer /></div>
-	<div class={active === 'rounds' ? 'block' : 'hidden lg:block'}><RoundTracker /></div>
-	<div class={active === 'encounters' ? 'block' : 'hidden lg:block'}><EncounterRoller /></div>
+<main
+	class="flex flex-1 flex-col pb-20 lg:grid lg:grid-cols-3 lg:divide-x lg:divide-stone-300 lg:pb-0"
+>
+	<div class={active === 'torch' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
+		<TorchTimer />
+	</div>
+	<div class={active === 'rounds' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
+		<RoundTracker />
+	</div>
+	<div class={active === 'encounters' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
+		<EncounterRoller />
+	</div>
 </main>
 
 <div class="fixed inset-x-0 bottom-0 lg:hidden">

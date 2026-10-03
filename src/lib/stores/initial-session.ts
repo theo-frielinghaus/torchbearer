@@ -2,13 +2,13 @@ import type { SessionState } from '$lib/types';
 
 export function createInitialSessionState(): SessionState {
 	return {
-		dangerLevel: 'unsafe',
+		baseDangerLevel: 'unsafe',
 		round: 1,
 		combatMode: false,
 		effects: [],
 		notes: [],
 		roundsSinceCheck: 0,
-		torch: { mode: 'standard', endsAt: null, pausedRemainingMs: null },
+		torch: { mode: 'standard', endsAt: null, pausedRemainingMs: null, burnedOut: false },
 		history: []
 	};
 }

@@ -4,6 +4,7 @@
 	import StatusBar from '$lib/components/StatusBar.svelte';
 	import { session } from '$lib/stores/session.svelte';
 	import { torchView } from '$lib/modules/torch/torch.svelte';
+	import { effectiveDanger } from '$lib/danger';
 
 	let { children } = $props();
 </script>
@@ -17,8 +18,9 @@
 	<StatusBar
 		timer={torchView.remaining}
 		round={session.round}
-		dangerLevel={session.dangerLevel}
+		dangerLevel={effectiveDanger(session)}
 		combatMode={session.combatMode}
+		darkness={session.torch.burnedOut}
 	/>
 	{@render children?.()}
 </div>
