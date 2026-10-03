@@ -115,6 +115,10 @@ describe('start', () => {
 		expect(getStatus(start(paused(0), T0), T0)).toBe('expired');
 	});
 
+	it('from idle after a burned-out torch: clears burnedOut, ending the darkness', () => {
+		expect(start({ ...idle(), burnedOut: true }, T0)).toEqual(running(T0 + 60 * MIN));
+	});
+
 	it('does nothing while running', () => {
 		const torch = running(T0 + 10 * MIN);
 		expect(start(torch, T0)).toEqual(torch);
@@ -156,12 +160,12 @@ describe('reset', () => {
 		['running', running(T0 + 10 * MIN, 'blitz')],
 		['paused', paused(10 * MIN, 'blitz')],
 		['expired', expired('blitz')]
-	])('returns to idle from %s and keeps the mode', (_, torch) => {
-		expect(reset(torch)).toEqual(idle('blitz'));
+	])('returns to idle from %s, keeping the mode and burnedOut', (_, torch) => {
+		expect(reset(torch)).toEqual({ ...idle('blitz'), burnedOut: torch.burnedOut });
 	});
 
-	it('clears burnedOut, so the effective danger level returns to the base level', () => {
-		expect(reset(expired()).burnedOut).toBe(false);
+	it('keeps burnedOut, so it stays dark until the new torch is lit', () => {
+		expect(reset(expired())).toEqual({ ...idle(), burnedOut: true });
 	});
 });
 
@@ -245,7 +249,8 @@ describe('adjust', () => {
 	});
 });
 
-// The tick mirrors "expired" into `burnedOut`, so modules without a clock can read it.
+// The tick sets `burnedOut` on expiry, so modules without a clock can read it.
+// Only lighting a new torch (start) clears it.
 describe('tick', () => {
 	it('sets burnedOut exactly at endsAt', () => {
 		expect(tick(running(T0), T0)).toEqual({ ...running(T0), burnedOut: true });
@@ -271,6 +276,11 @@ describe('tick', () => {
 		['paused at 0', paused(0)]
 	])('leaves burnedOut unset while %s', (_, torch) => {
 		expect(tick(torch, T0 + 120 * MIN)).toEqual(torch);
+	});
+
+	it('never clears burnedOut, e.g. after reset to a new, unlit torch', () => {
+		const torch = { ...idle(), burnedOut: true };
+		expect(tick(torch, T0)).toEqual(torch);
 	});
 });
 

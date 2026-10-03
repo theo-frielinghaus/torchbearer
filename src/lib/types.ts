@@ -6,7 +6,7 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
-	burnedOut: boolean; // expired, as last seen by the tick
+	burnedOut: boolean; // set on expiry, cleared when a new torch is lit
 }
 
 export interface Effect {
