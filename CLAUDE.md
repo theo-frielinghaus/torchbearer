@@ -270,8 +270,6 @@ Logic is developed test-first. UI is not.
   gaps or overlaps.
 - Dice tests must be deterministic: inject the random source instead of
   calling `Math.random` directly.
-- `src/demo.spec.ts` is a template placeholder. Delete it together with the
-  first real test.
 
 ## Working style
 
