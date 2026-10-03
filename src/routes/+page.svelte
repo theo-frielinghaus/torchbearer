@@ -5,11 +5,13 @@
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
 	import EncounterRoller from '$lib/modules/encounters/EncounterRoller.svelte';
 
-	const tabs: { id: ModuleId; label: string }[] = [
-		{ id: 'torch', label: 'Torch' },
+	import { torchView } from '$lib/modules/torch/torch.svelte';
+
+	const tabs: { id: ModuleId; label: string; alert?: boolean }[] = $derived([
+		{ id: 'torch', label: 'Torch', alert: torchView.status === 'expired' },
 		{ id: 'rounds', label: 'Rounds' },
 		{ id: 'encounters', label: 'Encounters' }
-	];
+	]);
 
 	let active = $state<ModuleId>('torch');
 </script>
