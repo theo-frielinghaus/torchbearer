@@ -1,0 +1,137 @@
+import { rollDie, type RandomSource } from '$lib/dice';
+import type { DangerLevel, Effect, Note, SessionState } from '$lib/types';
+
+/** The session without the torch, which the RoundTracker never writes. */
+export type RoundState = Omit<SessionState, 'torch'>;
+
+export const ENCOUNTER_CHECK_INTERVAL: Record<DangerLevel, number | null> = {
+	safe: null,
+	unsafe: 3,
+	risky: 2,
+	deadly: 1
+};
+
+/** Takes the effective danger level, see effectiveDanger(). */
+export function isEncounterCheckDue(roundsSinceCheck: number, level: DangerLevel): boolean {
+	const interval = ENCOUNTER_CHECK_INTERVAL[level];
+	return interval !== null && roundsSinceCheck >= interval;
+}
+
+function withAutoNotes(state: RoundState, round: number, texts: string[]): Note[] {
+	return [...state.notes, ...texts.map((text): Note => ({ round, text, kind: 'auto' }))];
+}
+
+export function nextRound(state: RoundState): RoundState {
+	const { history, ...snapshot } = state;
+	const round = state.round + 1;
+	const effects = state.effects
+		.filter((effect) => effect.remaining > 0)
+		.map((effect) => ({ ...effect, remaining: effect.remaining - 1 }));
+	const expired = getExpiredEffects(effects).map((effect) => `Effect expired: ${effect.name}`);
+
+	return {
+		...state,
+		round,
+		effects,
+		notes: withAutoNotes(state, round, expired),
+		roundsSinceCheck: state.combatMode ? state.roundsSinceCheck : state.roundsSinceCheck + 1,
+		history: [...history, snapshot]
+	};
+}
+
+/** Restores the end of the previous round. Anything changed since is lost. */
+export function undo(state: RoundState): RoundState {
+	const snapshot = state.history.at(-1);
+	if (!snapshot) return state;
+	return { ...snapshot, history: state.history.slice(0, -1) };
+}
+
+export function setBaseDangerLevel(state: RoundState, level: DangerLevel): RoundState {
+	if (level === state.baseDangerLevel) return state;
+	return {
+		...state,
+		baseDangerLevel: level,
+		notes: withAutoNotes(state, state.round, [
+			`Danger level changed from ${state.baseDangerLevel} to ${level}`
+		])
+	};
+}
+
+export function setCombatMode(state: RoundState, combatMode: boolean): RoundState {
+	return { ...state, combatMode };
+}
+
+/** Rolled by the GM, whether the check is due or not. Resets the count either way. */
+export function rollEncounterCheck(state: RoundState, random: RandomSource): RoundState {
+	const roll = rollDie(6, random);
+	const encounter = roll === 1;
+	return {
+		...state,
+		roundsSinceCheck: 0,
+		lastEncounterCheck: { round: state.round, roll, encounter },
+		notes: encounter
+			? withAutoNotes(state, state.round, ['Encounter check rolled a 1: encounter'])
+			: state.notes
+	};
+}
+
+export function skipEncounterCheck(state: RoundState): RoundState {
+	return { ...state, roundsSinceCheck: 0 };
+}
+
+export function addEffect(state: RoundState, id: string, name: string, rounds: number): RoundState {
+	const trimmed = name.trim();
+	if (trimmed === '' || !Number.isInteger(rounds) || rounds < 1) return state;
+	const duration = rounds === 1 ? '1 round' : `${rounds} rounds`;
+	return {
+		...state,
+		effects: [...state.effects, { id, name: trimmed, remaining: rounds }],
+		notes: withAutoNotes(state, state.round, [`Effect started: ${trimmed} (${duration})`])
+	};
+}
+
+export function removeEffect(state: RoundState, id: string): RoundState {
+	return { ...state, effects: state.effects.filter((effect) => effect.id !== id) };
+}
+
+export function getExpiredEffects(effects: Effect[]): Effect[] {
+	return effects.filter((effect) => effect.remaining === 0);
+}
+
+export function addNote(state: RoundState, text: string): RoundState {
+	const trimmed = text.trim();
+	if (trimmed === '') return state;
+	return { ...state, notes: [...state.notes, { round: state.round, text: trimmed, kind: 'gm' }] };
+}
+
+/**
+ * Called by the RoundTracker's edge when torch.burnedOut changes. Only
+ * burnedOut is read, so "relit" means the end of darkness.
+ */
+export function noteTorchChange(
+	state: RoundState,
+	wasBurnedOut: boolean,
+	isBurnedOut: boolean
+): RoundState {
+	if (wasBurnedOut === isBurnedOut) return state;
+	const text = isBurnedOut ? 'Torch went out' : 'Torch relit';
+	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
+}
+
+/** Light Markdown: a heading per round with notes, a bullet per note. */
+export function formatNotes(notes: Note[]): string {
+	const sections: string[] = [];
+	let currentRound: number | null = null;
+
+	for (const note of notes) {
+		if (note.round !== currentRound) {
+			sections.push(`## Round ${note.round}\n`);
+			currentRound = note.round;
+		}
+		const text = note.kind === 'auto' ? `*${note.text}*` : note.text;
+		// Indented continuation lines stay inside the bullet.
+		sections[sections.length - 1] += `- ${text.replaceAll('\n', '\n  ')}\n`;
+	}
+
+	return sections.join('\n');
+}

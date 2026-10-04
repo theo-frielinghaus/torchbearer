@@ -8,6 +8,7 @@ export function createInitialSessionState(): SessionState {
 		effects: [],
 		notes: [],
 		roundsSinceCheck: 0,
+		lastEncounterCheck: null,
 		torch: { mode: 'standard', endsAt: null, pausedRemainingMs: null, burnedOut: false },
 		history: []
 	};
