@@ -343,6 +343,28 @@ Logic is developed test-first. UI is not.
 - Do not restructure existing code without asking.
 - Do not add a dependency without justifying it.
 
+## Commit messages
+
+Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
+`type(scope): description`.
+
+- Types: `feat` (new behaviour), `fix` (bug fix), `test` (tests only),
+  `refactor` (no behaviour change), `docs` (README, CLAUDE.md, comments),
+  `style` (formatting only), `build` (tooling, dependencies), `ci` (GitHub
+  workflows), `chore` (anything else).
+- Scope: the module or package that changed, so the log shows where a change
+  lands. Use the folder or file name: `torch`, `rounds`, `encounters`, `dice`,
+  `danger`, `session`, `settings`, `components`, `readme`, `claude`, and
+  `release` for versioning. Leave the scope out only when a change spans
+  several of them.
+- Description: imperative, lower case, no trailing period, at most 72
+  characters including type and scope.
+- Body (optional): why the change was made, not what the diff already shows.
+- Logic comes in pairs: `test(scope): …` with the reviewed tests, then
+  `feat(scope): …` or `fix(scope): …` with the implementation.
+- Version bumps: the PR label (`major`, `minor`, `patch`) sets the level, and
+  the version bump workflow commits it as `chore(release): x.y.z`.
+
 ## Explicitly later
 
 Do not prepare for these, do not design around them, do not leave TODOs for
