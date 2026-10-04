@@ -3,6 +3,7 @@
 		id: T;
 		label: string;
 		alert?: boolean;
+		badge?: string; // shown as a dot, the text is for screen readers
 	}
 
 	interface Props {
@@ -29,6 +30,10 @@
 			onclick={() => onselect(tab.id)}
 		>
 			{tab.label}
+			{#if tab.badge}
+				<span class="ml-1 inline-block size-3 rounded-full bg-red-700 align-super"></span>
+				<span class="sr-only">({tab.badge})</span>
+			{/if}
 		</button>
 	{/each}
 </nav>

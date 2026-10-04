@@ -24,7 +24,7 @@
 >
 	{#if darkness}
 		<span
-			class="flex min-h-14 items-center gap-2 py-3 text-2xl font-bold motion-safe:animate-darkness"
+			class="flex min-h-14 items-center gap-2 py-3 text-2xl font-bold motion-safe:animate-attention"
 		>
 			<!-- Material Icons "visibility_off", Apache License 2.0 -->
 			<svg
@@ -43,11 +43,16 @@
 	{:else}
 		<span class="min-h-14 py-3 font-mono text-2xl font-bold tabular-nums">{timer}</span>
 	{/if}
+	{#if combatMode}
+		<span
+			class="flex min-h-14 items-center gap-2 py-3 text-2xl font-bold motion-safe:animate-attention"
+		>
+			<span class="flex size-7 items-center justify-center" aria-hidden="true">⚔</span>
+			Combat
+		</span>
+	{/if}
 	<span class="text-lg font-semibold">Round {round}</span>
 	<span class="text-lg font-semibold capitalize">{dangerLevel}</span>
-	{#if combatMode}
-		<span class="text-2xl" role="img" aria-label="Combat mode">⚔</span>
-	{/if}
 	<button
 		type="button"
 		class="ml-auto flex size-12 items-center justify-center rounded-full hover:bg-white/20"

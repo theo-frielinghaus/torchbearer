@@ -5,10 +5,16 @@
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
 	import EncounterGenerator from '$lib/modules/encounters/EncounterGenerator.svelte';
 	import { session } from '$lib/stores/session.svelte';
+	import { effectiveDanger } from '$lib/danger';
+	import { isEncounterCheckDue } from '$lib/modules/rounds/rounds';
 
-	const tabs: { id: ModuleId; label: string; alert?: boolean }[] = $derived([
+	const checkDue = $derived(
+		isEncounterCheckDue(session.roundsSinceCheck, effectiveDanger(session))
+	);
+
+	const tabs: { id: ModuleId; label: string; alert?: boolean; badge?: string }[] = $derived([
 		{ id: 'torch', label: 'Torch', alert: session.torch.burnedOut },
-		{ id: 'rounds', label: 'Rounds' },
+		{ id: 'rounds', label: 'Rounds', badge: checkDue ? 'encounter check due' : undefined },
 		{ id: 'encounters', label: 'Encounters' }
 	]);
 

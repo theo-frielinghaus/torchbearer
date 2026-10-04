@@ -2,9 +2,9 @@
 
 @theme {
 	/* Slow and shallow on purpose: noticeable at a glance, not distracting for a whole session. */
-	--animate-darkness: darkness 3s ease-in-out infinite;
+	--animate-attention: attention 3s ease-in-out infinite;
 
-	@keyframes darkness {
+	@keyframes attention {
 		0%,
 		100% {
 			opacity: 1;
