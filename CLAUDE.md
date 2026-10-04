@@ -265,8 +265,8 @@ export interface EncounterTable {
 
 ## UI conventions
 
-- Status bar at the top, identical on all widths: timer, round, danger level,
-  combat mode, settings.
+- Status bar at the top, identical on all widths: timer, combat mode, round,
+  danger level, settings.
 - The effective danger level tints the whole status bar. Combat mode is an
   icon and the text "Combat", not a second colored surface: two simultaneous
   color signals become unreadable. The text pulses like "Darkness" (see below).
@@ -276,6 +276,10 @@ export interface EncounterTable {
     No pulse under `prefers-reduced-motion`.
   - TorchTimer module: its own area turns dark, with a short reminder of what
     darkness means for play.
+  - RoundTracker: the danger level selector shows `'deadly'` as selected and
+    marks the base level (dashed border, "base"), so it is clear the level
+    returns to it when the torch is relit. Tapping a level still sets the
+    base level.
 - Mobile: tab bar at the bottom. Module icons carry state (red torch when the
   timer has expired, counter badge on the round tab when a check is due).
   With two active modules the bar has two columns, with one module it
