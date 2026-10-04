@@ -3,7 +3,7 @@
 	import TabBar from '$lib/components/TabBar.svelte';
 	import TorchTimer from '$lib/modules/torch/TorchTimer.svelte';
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
-	import EncounterRoller from '$lib/modules/encounters/EncounterRoller.svelte';
+	import EncounterGenerator from '$lib/modules/encounters/EncounterGenerator.svelte';
 	import { session } from '$lib/stores/session.svelte';
 
 	const tabs: { id: ModuleId; label: string; alert?: boolean }[] = $derived([
@@ -25,7 +25,7 @@
 		<RoundTracker />
 	</div>
 	<div class={active === 'encounters' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
-		<EncounterRoller />
+		<EncounterGenerator />
 	</div>
 </main>
 
