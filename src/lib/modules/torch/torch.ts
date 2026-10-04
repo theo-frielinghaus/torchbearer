@@ -21,11 +21,16 @@ export function getRemainingMs(torch: TorchState, now: number): number {
 	return TORCH_DURATION_MS[torch.mode];
 }
 
-/** Lights an idle torch or resumes a paused one. */
+/** Lights an idle torch (ending any darkness) or resumes a paused one. */
 export function start(torch: TorchState, now: number): TorchState {
 	const status = getStatus(torch, now);
 	if (status !== 'idle' && status !== 'paused') return torch;
-	return { ...torch, endsAt: now + getRemainingMs(torch, now), pausedRemainingMs: null };
+	return {
+		...torch,
+		endsAt: now + getRemainingMs(torch, now),
+		pausedRemainingMs: null,
+		burnedOut: false
+	};
 }
 
 export function pause(torch: TorchState, now: number): TorchState {
@@ -34,7 +39,7 @@ export function pause(torch: TorchState, now: number): TorchState {
 }
 
 export function reset(torch: TorchState): TorchState {
-	return { mode: torch.mode, endsAt: null, pausedRemainingMs: null, burnedOut: false };
+	return { mode: torch.mode, endsAt: null, pausedRemainingMs: null, burnedOut: torch.burnedOut };
 }
 
 export function setMode(torch: TorchState, mode: TorchMode, now: number): TorchState {
@@ -57,12 +62,13 @@ export function adjust(torch: TorchState, deltaMs: number, now: number): TorchSt
 }
 
 /**
- * Mirrors "expired" into burnedOut, so other modules can read it without a
- * clock. Returns the same object when nothing changed.
+ * Sets burnedOut on expiry, so other modules can read it without a clock.
+ * Never clears it: that is up to start. Returns the same object when nothing
+ * changed.
  */
 export function tick(torch: TorchState, now: number): TorchState {
-	const burnedOut = getStatus(torch, now) === 'expired';
-	return burnedOut === torch.burnedOut ? torch : { ...torch, burnedOut };
+	if (torch.burnedOut || getStatus(torch, now) !== 'expired') return torch;
+	return { ...torch, burnedOut: true };
 }
 
 /** mm:ss, rounding up so 00:00 only shows once the torch has expired. */
