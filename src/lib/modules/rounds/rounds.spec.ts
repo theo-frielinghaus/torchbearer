@@ -338,6 +338,25 @@ describe('setCombatMode', () => {
 	it('does not push to the history', () => {
 		expect(setCombatMode(state(), true).history).toEqual([]);
 	});
+
+	it('adds a note in the current round when combat starts', () => {
+		const notes = [gmNote(2, 'Goblins ahead')];
+		expect(setCombatMode(state({ round: 3, notes }), true).notes).toEqual([
+			...notes,
+			autoNote(3, 'Combat started')
+		]);
+	});
+
+	it('adds a note in the current round when combat ends', () => {
+		expect(setCombatMode(state({ round: 5, combatMode: true }), false).notes).toEqual([
+			autoNote(5, 'Combat ended')
+		]);
+	});
+
+	it.each([true, false])('does nothing when combat mode is already %s', (combatMode) => {
+		const s = state({ combatMode });
+		expect(setCombatMode(s, combatMode)).toEqual(s);
+	});
 });
 
 // The app never rolls by itself: this runs when the GM taps "Roll", either on

@@ -222,8 +222,9 @@ performance concern.
   are separate entries with the same round number.
 - The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect,
   an effect reaching 0, a manual change of the base danger level, an encounter
-  check rolling an encounter, the torch going out, and the torch being relit
-  after darkness. Notes the GM writes are `kind: 'gm'`.
+  check rolling an encounter, combat mode starting and ending, the torch going
+  out, and the torch being relit after darkness. Notes the GM writes are
+  `kind: 'gm'`.
 - The TorchTimer never writes notes. The RoundTracker watches
   `torch.burnedOut` and writes the torch notes itself, so "relit" only means
   the end of darkness.
@@ -267,8 +268,8 @@ export interface EncounterTable {
 - Status bar at the top, identical on all widths: timer, round, danger level,
   combat mode, settings.
 - The effective danger level tints the whole status bar. Combat mode is an
-  icon, not a second colored surface: two simultaneous color signals become
-  unreadable.
+  icon and the text "Combat", not a second colored surface: two simultaneous
+  color signals become unreadable. The text pulses like "Darkness" (see below).
 - Darkness (torch out) is shown as icon and text, not as color:
   - Status bar: the timer slot shows an extinguished-torch icon and
     "Darkness" instead of `00:00`, with a slow, gentle pulse (no blinking).
