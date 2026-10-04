@@ -122,6 +122,13 @@ export interface Effect {
 export interface Note {
 	round: number;
 	text: string;
+	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
+}
+
+export interface EncounterCheck {
+	round: number; // round the check was rolled in
+	roll: number; // d6
+	encounter: boolean; // roll was a 1, so readers never apply the rule themselves
 }
 
 export interface SessionState {
@@ -131,6 +138,7 @@ export interface SessionState {
 	effects: Effect[];
 	notes: Note[];
 	roundsSinceCheck: number;
+	lastEncounterCheck: EncounterCheck | null;
 	torch: TorchState;
 	history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
 }
@@ -180,7 +188,16 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
 - A check is due when `roundsSinceCheck >= interval` of the effective level.
 - During combat mode, rounds do not count towards the check:
   `roundsSinceCheck` stays frozen until combat mode ends.
-- `roundsSinceCheck` resets to 0 after a check.
+- The check is a d6 roll, an encounter on a 1 (Shadowdark rules). The dice
+  come from `lib/dice.ts` with an injected random source.
+- The app never rolls by itself. A due check shows a banner with "Roll" and
+  "Skip". Ignoring the banner leaves the check due.
+- The RoundTracker also offers a "Roll encounter check" button at any time,
+  e.g. when the party makes a lot of noise.
+- Rolling, whether due or not, and skipping both reset `roundsSinceCheck` to 0.
+- A roll stores its result in `lastEncounterCheck`. Skipping leaves it
+  untouched. The EncounterGenerator reads this field to learn that an
+  encounter happens.
 
 ### Undo
 
@@ -198,6 +215,18 @@ performance concern.
 - `remaining` is decremented on round change.
 - At 0 an effect shows as expired and triggers a banner.
 - Expired effects are removed on the following round change.
+
+### Notes
+
+- A note belongs to the round it was written in. Several notes in one round
+  are separate entries with the same round number.
+- The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect,
+  an effect reaching 0, a manual change of the base danger level, an encounter
+  check rolling an encounter, the torch going out, and the torch being relit
+  after darkness. Notes the GM writes are `kind: 'gm'`.
+- The TorchTimer never writes notes. The RoundTracker watches
+  `torch.burnedOut` and writes the torch notes itself, so "relit" only means
+  the end of darkness.
 
 ## Encounter tables
 
@@ -247,7 +276,7 @@ export interface EncounterTable {
   - TorchTimer module: its own area turns dark, with a short reminder of what
     darkness means for play.
 - Mobile: tab bar at the bottom. Module icons carry state (red torch when the
-  timer has expired, counter badge on the encounter tab when a check is due).
+  timer has expired, counter badge on the round tab when a check is due).
   With two active modules the bar has two columns, with one module it
   disappears.
 - Wide screens: all active modules side by side as columns.
@@ -263,7 +292,9 @@ export interface EncounterTable {
   else.
 - Anything configurational lives in the settings modal. The main area shows only
   what is needed during play. Exception: notes export belongs in the
-  RoundTracker. Its format is decided when the RoundTracker is built.
+  RoundTracker: copy to clipboard and `.txt` download, as light Markdown with
+  one `## Round n` heading per round that has notes and one `- ` bullet per
+  note, in order. Automatic notes are in italics.
 
 ## Conventions
 
