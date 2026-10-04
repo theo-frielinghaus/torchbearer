@@ -9,7 +9,9 @@
 		torchView
 	} from './torch.svelte';
 
-	const DARKNESS_TEXT = 'The torch is out. Total darkness.';
+	// Rendered as HTML, so lists, bold text and line breaks work. Safe because it
+	// is a constant: if this ever comes from user settings, sanitize it first.
+	const DARKNESS_HTML = '<strong>The torch is out.</strong> Total darkness.';
 
 	const MIN = 60_000;
 	const adjustments = [
@@ -23,7 +25,7 @@
 		idle: 'Not lit',
 		running: 'Burning',
 		paused: 'Paused',
-		expired: DARKNESS_TEXT
+		expired: 'The torch is out.' // only until the next tick sets burnedOut
 	};
 
 	$effect(() => startTicking());
@@ -41,7 +43,17 @@
 
 	<div class="text-center">
 		<p class="font-mono text-7xl font-bold tabular-nums">{torchView.remaining}</p>
-		<p class="mt-2 text-lg font-semibold">{dark ? DARKNESS_TEXT : statusText[torchView.status]}</p>
+		{#if dark}
+			<!-- Tailwind resets list and paragraph styles, so restore them for the HTML. -->
+			<div
+				class="mt-2 text-lg [&_ol]:inline-block [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:text-left [&_p+p]:mt-2 [&_ul]:inline-block [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:text-left"
+			>
+				<!-- eslint-disable-next-line svelte/no-at-html-tags -- trusted constant, see DARKNESS_HTML -->
+				{@html DARKNESS_HTML}
+			</div>
+		{:else}
+			<p class="mt-2 text-lg font-semibold">{statusText[torchView.status]}</p>
+		{/if}
 	</div>
 
 	{#if torchView.status === 'idle'}
