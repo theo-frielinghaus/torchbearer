@@ -58,7 +58,12 @@ export function setBaseDangerLevel(state: RoundState, level: DangerLevel): Round
 }
 
 export function setCombatMode(state: RoundState, combatMode: boolean): RoundState {
-	return { ...state, combatMode };
+	if (combatMode === state.combatMode) return state;
+	return {
+		...state,
+		combatMode,
+		notes: withAutoNotes(state, state.round, [combatMode ? 'Combat started' : 'Combat ended'])
+	};
 }
 
 /** Rolled by the GM, whether the check is due or not. Resets the count either way. */
