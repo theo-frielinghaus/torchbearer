@@ -12,7 +12,7 @@
 	// Rendered as HTML, so lists, bold text and line breaks work. Safe because it
 	// is a constant: if this ever comes from user settings, sanitize it first.
 	const DARKNESS_HTML = '<strong>The torch is out.</strong> Total darkness.<p>'
-	+ '<ul> - <strong>Encounter Roll</strong> every crawling round.</ul>'
+	+ '<ul> - <strong>Encounter check</strong> every crawling round.</ul>'
 	+ '<ul> - <strong>Disadvantage</strong> on all tasks that require sight.</ul>'
 	+ '<ul> - <strong>DEX check DC 12</strong> to ignite a torch in the dark.</ul>';
 
