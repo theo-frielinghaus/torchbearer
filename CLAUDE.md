@@ -69,7 +69,7 @@ Modules do not know about each other. They communicate only through
 `stores/session.svelte.ts`.
 
 Everything in `lib/components/` is module-agnostic and must not know about the
-torch timer, the round tracker or the encounter roller. A shared component
+torch timer, the round tracker or the encounter generator. A shared component
 displays a value, it does not interpret it. If a component starts interpreting
 the danger level instead of rendering it, it is in the wrong place.
 
@@ -88,10 +88,10 @@ While the torch is out, the effective danger level is `'deadly'` (see
 
 **RoundTracker** owns: round counter, base danger level, effect list, notes,
 combat mode, undo, and the encounter check roll itself. The check belongs here, not in
-the EncounterRoller: someone using only the RoundTracker still needs to know
+the EncounterGenerator: someone using only the RoundTracker still needs to know
 that a roll is due, and will roll by hand.
 
-**EncounterRoller** owns: what the encounter is, once it is established that one
+**EncounterGenerator** owns: what the encounter is, once it is established that one
 happens. It never decides whether one happens. It also owns the encounter
 tables and their persistence.
 
@@ -305,7 +305,7 @@ Logic is developed test-first. UI is not.
 ## Working style
 
 - One module at a time, each complete before the next begins. Order:
-  TorchTimer, RoundTracker, EncounterRoller.
+  TorchTimer, RoundTracker, EncounterGenerator.
 - Before larger changes, state the planned approach first instead of starting
   right away.
 - Keep changes small enough to review in a diff.
@@ -318,7 +318,7 @@ Do not prepare for these, do not design around them, do not leave TODOs for
 them: TreasureRoller, CombatTracker, ExpTracker, multi-device sync, user
 accounts, PWA/offline support, Screen Wake Lock.
 
-The LLM mode of the EncounterRoller is planned but disabled for now. When it
+The LLM mode of the EncounterGenerator is planned but disabled for now. When it
 comes, it will use the user's own API key from the settings, called directly
 from the client: no proxy, no central key. The key is not part of the current
 settings.
