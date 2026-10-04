@@ -18,6 +18,13 @@ export interface Effect {
 export interface Note {
 	round: number;
 	text: string;
+	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
+}
+
+export interface EncounterCheck {
+	round: number; // round the check was rolled in
+	roll: number; // d6
+	encounter: boolean; // roll was a 1, so readers never apply the rule themselves
 }
 
 export interface SessionState {
@@ -27,6 +34,7 @@ export interface SessionState {
 	effects: Effect[];
 	notes: Note[];
 	roundsSinceCheck: number;
+	lastEncounterCheck: EncounterCheck | null;
 	torch: TorchState;
 	history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
 }
