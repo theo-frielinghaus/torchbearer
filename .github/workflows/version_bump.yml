@@ -34,9 +34,19 @@ jobs:
           ref: main
 
       - name: Bump version, commit and tag
+        id: release
         if: github.event.pull_request.merged == true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          npm version ${{ steps.bump.outputs.type }} -m "chore(release): %s"
+          TAG=$(npm version ${{ steps.bump.outputs.type }} -m "chore(release): %s")
           git push --follow-tags
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      # The generated notes list the PRs merged since the last release, and
+      # through them the linked issues.
+      - name: Create GitHub release
+        if: github.event.pull_request.merged == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ steps.release.outputs.tag }}" --generate-notes
