@@ -41,7 +41,7 @@
 
 	<div class="text-center">
 		<p class="font-mono text-7xl font-bold tabular-nums">{torchView.remaining}</p>
-		<p class="mt-2 text-lg font-semibold">{statusText[torchView.status]}</p>
+		<p class="mt-2 text-lg font-semibold">{dark ? DARKNESS_TEXT : statusText[torchView.status]}</p>
 	</div>
 
 	{#if torchView.status === 'idle'}
