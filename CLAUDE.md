@@ -58,10 +58,12 @@ src/
         fixtures.ts           test data for the encounter specs
         encounters.svelte.ts  controller: composes the files above
         EncounterGenerator.svelte
+        EncounterCard.svelte  one rolled or confirmed encounter
     components/           components shared by several modules
     danger.ts             effective danger level
     dice.ts               dice logic
     dice.fixtures.ts      fake random sources for any spec
+    labels.ts             display labels shared by modules and components
     types.ts              shared types
 ```
 
@@ -230,8 +232,9 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
   `roundsSinceCheck` stays frozen until combat mode ends.
 - The check is a d6 roll, an encounter on a 1 (Shadowdark rules). The dice
   come from `lib/dice.ts` with an injected random source.
-- The app never rolls by itself. A due check shows a banner with "Roll" and
-  "Skip". Ignoring the banner leaves the check due.
+- The app never rolls by itself. A due check shows in the RoundTracker
+  (status text, badge on the Rounds tab), with a "Skip" button next to "Roll
+  encounter check". Doing neither leaves the check due.
 - The RoundTracker also offers a "Roll encounter check" button at any time,
   e.g. when the party makes a lot of noise.
 - Rolling, whether due or not, and skipping both reset `roundsSinceCheck` to 0.
@@ -385,13 +388,23 @@ export interface EncounterTable {
   With two active modules the bar has two columns, with one module it
   disappears.
 - Wide screens: all active modules side by side as columns.
-- Notices are banners, not toasts. Order: encounter, torch, effects. Collapse
-  from the third one on.
-  - Banners are derived from state (check due, torch out, expired effects).
-    No module owns them.
+- Notices are banners, not toasts. Collapse from the third one on.
+  - A banner is only for a notice that needs the GM somewhere else than where
+    it happens. The encounter check (due, result) is not a banner: it shows
+    in the RoundTracker, where the GM rolls it. Darkness is not a banner
+    either: the status bar right above already shows it.
+  - Banners are derived from state (expired effects). No module owns them.
   - Dismissed banners are tracked in UI state, not in the session store.
   - A banner stays until dismissed or until the next round starts. If the
     RoundTracker is off, it stays until dismissed.
+- When the check rolls an encounter, a right-aligned "Roll encounter" button
+  appears under the result. It rolls on the encounter table and switches to
+  the EncounterGenerator tab. The RoundTracker only receives a callback;
+  `+page.svelte` wires it to the EncounterGenerator and leaves it out once the
+  encounter is rolled, so the modules still do not know each other.
+- Display labels that several modules or components show (distance,
+  attitude, activity) live once in `lib/labels.ts`. They are text only, so
+  sharing them does not break module boundaries; rules never go there.
 - Expired effects stay visible until the next round change.
 - The EncounterGenerator shows how often an entry was confirmed, both with a
   rolled result and in the table, e.g. "met 3×".
