@@ -347,8 +347,13 @@ export interface EncounterTable {
   counters" action, e.g. for a new dungeon, ingame time period or entirely new campaign.
 - Gaps and overlaps are validated by the editor on save, not by the roll logic
   at runtime.
-- The frontend hardcodes `dice` to `'2d6'` for now. The data structure and the
-  dice logic must not assume it.
+- The GM picks the dice of each table in the editor (e.g. `d20`, `d100`,
+  `3d6`); new tables start with `2d6`. The data structure and the dice logic
+  must not assume any dice.
+- Dice reach at most 1000 (count × sides ≤ 1000), for tables and group sizes
+  alike, and a fixed group size is at most 1000. Anything larger is
+  unreadable, so validation reports it, and no loop over dice or ranges can
+  grow with what the GM types.
 - Rolling an encounter rolls everything the GM needs at once (Shadowdark
   rules), in this order:
   - the table entry
