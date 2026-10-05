@@ -19,6 +19,7 @@ export interface Note {
 	round: number;
 	text: string;
 	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
+	encounterId?: string; // set on the RoundTracker's notes about an encounter
 }
 
 export interface EncounterCheck {
@@ -55,7 +56,8 @@ export interface SessionState {
 	roundsSinceCheck: number;
 	lastEncounterCheck: EncounterCheck | null;
 	torch: TorchState;
-	history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
+	encounter: ConfirmedEncounter | null;
+	history: Omit<SessionState, 'history' | 'torch' | 'encounter'>[]; // snapshots for undo
 }
 
 export interface EncounterEntry {

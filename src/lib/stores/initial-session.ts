@@ -10,6 +10,7 @@ export function createInitialSessionState(): SessionState {
 		roundsSinceCheck: 0,
 		lastEncounterCheck: null,
 		torch: { mode: 'standard', endsAt: null, pausedRemainingMs: null, burnedOut: false },
+		encounter: null,
 		history: []
 	};
 }

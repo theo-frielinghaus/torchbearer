@@ -1,8 +1,9 @@
 import { rollDie, type RandomSource } from '$lib/dice';
-import type { DangerLevel, Effect, Note, SessionState } from '$lib/types';
+import { ACTIVITY_LABELS, ATTITUDE_LABELS, DISTANCE_LABELS } from '$lib/labels';
+import type { ConfirmedEncounter, DangerLevel, Effect, Note, SessionState } from '$lib/types';
 
-/** The session without the torch, which the RoundTracker never writes. */
-export type RoundState = Omit<SessionState, 'torch'>;
+/** The session without the torch and the encounter, which the RoundTracker never writes. */
+export type RoundState = Omit<SessionState, 'torch' | 'encounter'>;
 
 export const ENCOUNTER_CHECK_INTERVAL: Record<DangerLevel, number | null> = {
 	safe: null,
@@ -121,6 +122,73 @@ export function noteTorchChange(
 	if (wasBurnedOut === isBurnedOut) return state;
 	const text = isBurnedOut ? 'Torch went out' : 'Torch relit';
 	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
+}
+
+function describeReaction({ reaction }: ConfirmedEncounter): string {
+	const { roll, modifier, attitude } = reaction;
+	const label = ATTITUDE_LABELS[attitude];
+	if (modifier === 0) return `${label} (reaction ${roll})`;
+	const sign = modifier > 0 ? '+' : '-';
+	return `${label} (reaction ${roll} ${sign}${Math.abs(modifier)})`;
+}
+
+function describeEncounter(encounter: ConfirmedEncounter): string {
+	// An entry that is always one creature reads better without the number.
+	const group = encounter.entry.count === '1' ? '' : `${encounter.count} `;
+	return [
+		`Encounter: ${group}${encounter.entry.text}`,
+		DISTANCE_LABELS[encounter.distance.range],
+		describeReaction(encounter),
+		ACTIVITY_LABELS[encounter.activity.activity]
+	].join(', ');
+}
+
+function withoutEncounterNotes(notes: Note[], encounterId: string): Note[] {
+	return notes.filter((note) => note.encounterId !== encounterId);
+}
+
+/**
+ * Called by the RoundTracker's edge when the session's encounter changes.
+ * Cancelling is a technical correction, so it takes the encounter's notes out
+ * of the log, including the undo history, instead of adding one.
+ */
+export function noteEncounterChange(
+	state: RoundState,
+	previous: ConfirmedEncounter | null,
+	current: ConfirmedEncounter | null
+): RoundState {
+	if (!current) return state;
+	const note = (encounter: ConfirmedEncounter, text: string): Note => ({
+		round: state.round,
+		text,
+		kind: 'auto',
+		encounterId: encounter.id
+	});
+	const added: Note[] = [];
+
+	if (previous?.id !== current.id) {
+		if (previous?.status === 'active') added.push(note(previous, 'Encounter over'));
+		if (current.status === 'active') added.push(note(current, describeEncounter(current)));
+	} else if (current.status === 'cancelled' && previous.status !== 'cancelled') {
+		return {
+			...state,
+			notes: withoutEncounterNotes(state.notes, current.id),
+			history: state.history.map((snapshot) => ({
+				...snapshot,
+				notes: withoutEncounterNotes(snapshot.notes, current.id)
+			}))
+		};
+	} else if (current.status === 'over' && previous.status === 'active') {
+		added.push(note(current, 'Encounter over'));
+	} else if (
+		current.status === 'active' &&
+		current.reaction.attitude !== previous.reaction.attitude
+	) {
+		added.push(note(current, `Reaction changed to ${describeReaction(current)}`));
+	}
+
+	if (added.length === 0) return state;
+	return { ...state, notes: [...state.notes, ...added] };
 }
 
 /** Light Markdown: a heading per round with notes, a bullet per note. */
