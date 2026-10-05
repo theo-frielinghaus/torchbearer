@@ -53,6 +53,7 @@ src/
         table.ts              lookup and changes on a table: find, roll,
                               confirm, unconfirm, reset used, reset counters
         validation.ts         table validation for the editor
+        editor.ts             range input and saving a table draft
         storage.ts            reading and writing tables in localStorage
         default-tables.ts     the default table data
         fixtures.ts           test data for the encounter specs
@@ -364,7 +365,30 @@ export interface EncounterTable {
 - Every roll can be rerolled on its own, or all together. Rerolling the entry
   also rerolls the group size. Rerolling keeps the modifier.
 - With nothing stored, or nothing readable, the app starts with a default
-  2d6 table. A stored empty list stays empty.
+  2d6 table.
+- There is always at least one table: a stored empty list loads as the
+  default table, and deleting the last table leaves the default table. So the
+  generator and the counters never meet a table that is not stored.
+
+### Table editor
+
+- The editor lives in the settings modal, opened from the settings button in
+  the status bar. For now the modal holds only the table editor.
+- There can be several tables (e.g. one per dungeon or region). The GM picks
+  the active one in the EncounterGenerator; the choice is remembered in
+  `localStorage` by id and falls back to the first table if that table is
+  gone, and to the default table if there are no tables at all.
+- The GM edits a draft. "Save" trims the name, texts and group sizes, sorts
+  the entries by range and validates the result; it only replaces the stored
+  table when there are no issues, otherwise the issues are shown.
+- Validation also reports an empty table name and empty entry texts.
+- Saving keeps `used` and `timesConfirmed`: editing a table is not playing it.
+- An entry's range is one text field: "7" is a single value, "6-8" a range.
+  Dashes typed by phone keyboards count as hyphens, and reversed ends are
+  swapped instead of rejected.
+- Adding, editing and removing entries or tables has no tests: it is
+  trivial. The exception is deleting the last table, which leaves the default
+  table.
 
 ## UI conventions
 
@@ -493,6 +517,12 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 Do not prepare for these, do not design around them, do not leave TODOs for
 them: TreasureRoller, CombatTracker, ExpTracker, multi-device sync, user
 accounts, PWA/offline support, Screen Wake Lock.
+
+"Own table (roll only)" for the EncounterGenerator is planned but not now: a
+choice in the table picker for GMs using a handwritten or published table. It
+rolls the table dice for the GM to look up, plus distance, reaction and
+activity, and lets the GM type what it is when confirming. Until then a table
+with one entry "2-12" ("See adventure table") does the job.
 
 The LLM mode of the EncounterGenerator is planned but disabled for now. When it
 comes, it will use the user's own API key from the settings, called directly
