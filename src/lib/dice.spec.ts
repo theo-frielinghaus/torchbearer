@@ -55,6 +55,33 @@ describe('parseDice', () => {
 	);
 });
 
+// The highest roll is at most 1000. Every loop over the dice or their range
+// stays small, so a GM typing 20 digits cannot hang the app.
+describe('parseDice limits', () => {
+	it.each([
+		['10d100', { count: 10, sides: 100 }],
+		['1d1000', { count: 1, sides: 1000 }],
+		['1000d1', { count: 1000, sides: 1 }]
+	])('accepts %s, which reaches 1000', (notation, dice) => {
+		expect(parseDice(notation)).toEqual(dice);
+	});
+
+	it.each(['50d100', '1d1001', '2d501', '1001d1'])(
+		'rejects %s, which reaches over 1000',
+		(notation) => {
+			expect(parseDice(notation)).toBeNull();
+		}
+	);
+
+	it.each([
+		['a 20-digit count', '99999999999999999999d6'],
+		['20-digit sides', 'd99999999999999999999'],
+		['sides beyond any number', `d${'9'.repeat(400)}`]
+	])('rejects %s', (_, notation) => {
+		expect(parseDice(notation)).toBeNull();
+	});
+});
+
 describe('diceRange', () => {
 	it.each([
 		[

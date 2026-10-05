@@ -131,6 +131,19 @@ describe('validateTable', () => {
 			expect(validateTable(table([entry('a', 2, 12, { count: '5' })]))).toEqual([]);
 		});
 
+		it.each(['1000', '10d100'])('accepts %s, which reaches 1000', (count) => {
+			expect(validateTable(table([entry('a', 2, 12, { count })]))).toEqual([]);
+		});
+
+		it.each(['1001', '9'.repeat(20), '50d100'])(
+			'reports %s as an invalid group size, which reaches over 1000',
+			(count) => {
+				expect(validateTable(table([entry('a', 2, 12, { count })]))).toEqual([
+					{ kind: 'invalidCount', entryId: 'a' }
+				]);
+			}
+		);
+
 		it.each(['', '0', '-2', '1.5', '2x4', '0d6'])(
 			'reports %j as an invalid group size',
 			(count) => {
@@ -139,6 +152,12 @@ describe('validateTable', () => {
 				]);
 			}
 		);
+	});
+
+	// Dice above the limit are unreadable, see parseDice; the check must not
+	// loop over a huge range.
+	it.each(['50d100', `${'9'.repeat(20)}d6`])('reports %s as invalid dice', (dice) => {
+		expect(validateTable(table([entry('a', 2, 12)], dice))).toEqual([{ kind: 'invalidDice' }]);
 	});
 
 	it('reports only invalid dice, since there is no range to check against', () => {
