@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DangerLevel, Effect, Note, SessionState } from '$lib/types';
+import type { ConfirmedEncounter, DangerLevel, Effect, Note, SessionState } from '$lib/types';
 import {
 	ENCOUNTER_CHECK_INTERVAL,
 	addEffect,
@@ -8,6 +8,7 @@ import {
 	getExpiredEffects,
 	isEncounterCheckDue,
 	nextRound,
+	noteEncounterChange,
 	noteTorchChange,
 	removeEffect,
 	rollEncounterCheck,
@@ -17,9 +18,9 @@ import {
 	undo
 } from './rounds';
 
-// The RoundTracker never touches the torch, so its logic works on the session
-// without it.
-type RoundState = Omit<SessionState, 'torch'>;
+// The RoundTracker never touches the torch or the encounter, so its logic works
+// on the session without them.
+type RoundState = Omit<SessionState, 'torch' | 'encounter'>;
 
 const state = (overrides: Partial<RoundState> = {}): RoundState => ({
 	baseDangerLevel: 'unsafe',
@@ -596,6 +597,196 @@ describe('noteTorchChange', () => {
 		expect(noteTorchChange(s, false, true)).toEqual({
 			...s,
 			notes: [autoNote(3, 'Torch went out')]
+		});
+	});
+});
+
+// A confirmed encounter as the EncounterGenerator writes it to the session.
+const encounter = (overrides: Partial<ConfirmedEncounter> = {}): ConfirmedEncounter => ({
+	id: 'enc-1',
+	tableId: 't1',
+	status: 'active',
+	roll: 7,
+	entry: {
+		id: 'g',
+		min: 6,
+		max: 8,
+		text: 'Goblins',
+		count: '2d4',
+		oneShot: false,
+		used: false,
+		timesConfirmed: 0
+	},
+	count: 5,
+	distance: { roll: 3, range: 'near' },
+	reaction: { roll: 7, modifier: 0, attitude: 'suspicious' },
+	activity: { roll: 5, activity: 'eating' },
+	...overrides
+});
+
+const encounterNote = (round: number, text: string, encounterId = 'enc-1'): Note => ({
+	round,
+	text,
+	kind: 'auto',
+	encounterId
+});
+
+const goblinsNote = 'Encounter: 5 Goblins, near, suspicious (reaction 7), eating';
+
+// Notes belong to the RoundTracker, so it writes the encounter notes itself: its
+// edge watches the session's encounter and passes the previous and current
+// value. Every note about an encounter carries its id, so a cancelled encounter
+// can be taken out of the log again.
+describe('noteEncounterChange', () => {
+	describe('confirmed', () => {
+		it('adds a note with group size, distance, attitude, reaction roll and activity', () => {
+			const notes = [gmNote(3, 'Noise in the hall')];
+			expect(noteEncounterChange(state({ round: 4, notes }), null, encounter()).notes).toEqual([
+				...notes,
+				encounterNote(4, goblinsNote)
+			]);
+		});
+
+		it('leaves out the group size for an entry that is a single creature', () => {
+			const dragon = encounter({
+				entry: {
+					id: 'd',
+					min: 2,
+					max: 2,
+					text: 'Dragon',
+					count: '1',
+					oneShot: true,
+					used: false,
+					timesConfirmed: 0
+				},
+				count: 1,
+				distance: { roll: 1, range: 'close' },
+				reaction: { roll: 12, modifier: 0, attitude: 'friendly' },
+				activity: { roll: 2, activity: 'hunting' }
+			});
+			expect(noteEncounterChange(state(), null, dragon).notes).toEqual([
+				encounterNote(1, 'Encounter: Dragon, close, friendly (reaction 12), hunting')
+			]);
+		});
+
+		it('keeps a group size of 1 that was rolled for a group', () => {
+			expect(noteEncounterChange(state(), null, encounter({ count: 1 })).notes[0].text).toBe(
+				'Encounter: 1 Goblins, near, suspicious (reaction 7), eating'
+			);
+		});
+
+		it.each([
+			[1, 'suspicious', 'reaction 7 +1'],
+			[-2, 'hostile', 'reaction 7 -2']
+		] as const)('shows a modifier of %i', (modifier, attitude, reaction) => {
+			const withModifier = encounter({ reaction: { roll: 7, modifier, attitude } });
+			expect(noteEncounterChange(state(), null, withModifier).notes).toEqual([
+				encounterNote(1, `Encounter: 5 Goblins, near, ${attitude} (${reaction}), eating`)
+			]);
+		});
+
+		it.each([
+			['nesting', 'building/nesting'],
+			['socializing', 'socializing/playing'],
+			['guarding', 'guarding'],
+			['sleeping', 'sleeping']
+		] as const)('writes the activity %s as %s', (activity, label) => {
+			const e = encounter({ activity: { roll: 7, activity } });
+			expect(noteEncounterChange(state(), null, e).notes[0].text).toBe(
+				`Encounter: 5 Goblins, near, suspicious (reaction 7), ${label}`
+			);
+		});
+
+		it('also notes an encounter confirmed after an earlier one ended', () => {
+			const previous = encounter({ id: 'enc-0', status: 'over' });
+			expect(noteEncounterChange(state(), previous, encounter()).notes).toEqual([
+				encounterNote(1, goblinsNote)
+			]);
+		});
+
+		it('notes the active encounter as over when a new one replaces it', () => {
+			const previous = encounter({ id: 'enc-0' });
+			expect(noteEncounterChange(state({ round: 5 }), previous, encounter()).notes).toEqual([
+				encounterNote(5, 'Encounter over', 'enc-0'),
+				encounterNote(5, goblinsNote)
+			]);
+		});
+	});
+
+	describe('reaction modifier', () => {
+		it('adds a note when the modifier changes the attitude', () => {
+			const changed = encounter({ reaction: { roll: 7, modifier: 3, attitude: 'curious' } });
+			expect(noteEncounterChange(state({ round: 6 }), encounter(), changed).notes).toEqual([
+				encounterNote(6, 'Reaction changed to curious (reaction 7 +3)')
+			]);
+		});
+
+		it('adds no note when the attitude stays the same', () => {
+			const changed = encounter({ reaction: { roll: 7, modifier: 1, attitude: 'suspicious' } });
+			const s = state();
+			expect(noteEncounterChange(s, encounter(), changed)).toEqual(s);
+		});
+	});
+
+	describe('ended', () => {
+		it('adds a note when the encounter is over', () => {
+			const over = encounter({ status: 'over' });
+			expect(noteEncounterChange(state({ round: 8 }), encounter(), over).notes).toEqual([
+				encounterNote(8, 'Encounter over')
+			]);
+		});
+	});
+
+	// A technical correction, not part of the game: nothing is added, the
+	// encounter's notes are taken out of the log.
+	describe('cancelled', () => {
+		const confirmedNote = encounterNote(3, goblinsNote);
+		const reactionNote = encounterNote(4, 'Reaction changed to curious (reaction 7 +3)');
+		const cancelled = encounter({ status: 'cancelled' });
+
+		it('removes every note of the encounter', () => {
+			const s = state({ round: 4, notes: [confirmedNote, reactionNote] });
+			expect(noteEncounterChange(s, encounter(), cancelled).notes).toEqual([]);
+		});
+
+		it('keeps GM notes, other auto notes and notes of other encounters', () => {
+			const other = encounterNote(1, 'Encounter over', 'enc-0');
+			const notes = [other, gmNote(3, 'Goblins!'), confirmedNote, autoNote(4, 'Torch went out')];
+			expect(noteEncounterChange(state({ notes }), encounter(), cancelled).notes).toEqual([
+				other,
+				gmNote(3, 'Goblins!'),
+				autoNote(4, 'Torch went out')
+			]);
+		});
+
+		it('also removes them from the history, so undo does not bring them back', () => {
+			const round3 = state({ round: 3, notes: [gmNote(3, 'Goblins!'), confirmedNote] });
+			const after = noteEncounterChange(nextRound(round3), encounter(), cancelled);
+			expect(after.history.map((snapshot) => snapshot.notes)).toEqual([[gmNote(3, 'Goblins!')]]);
+			expect(undo(after).notes).toEqual([gmNote(3, 'Goblins!')]);
+		});
+	});
+
+	it.each([
+		['no encounter', null, null],
+		['the same encounter', encounter(), encounter()],
+		['an encounter that stays over', encounter({ status: 'over' }), encounter({ status: 'over' })]
+	])('does nothing for %s', (_, previous, current) => {
+		const s = state();
+		expect(noteEncounterChange(s, previous, current)).toEqual(s);
+	});
+
+	it('changes nothing but the notes', () => {
+		const s = state({
+			round: 3,
+			baseDangerLevel: 'risky',
+			effects: [effect('a', 2)],
+			roundsSinceCheck: 2,
+			history: [snapshotOf(state())]
+		});
+		expect(noteEncounterChange(s, null, encounter())).toEqual({
+			...s,
+			notes: [encounterNote(3, goblinsNote)]
 		});
 	});
 });
