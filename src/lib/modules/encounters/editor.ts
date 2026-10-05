@@ -25,6 +25,7 @@ export function saveTable(tables: EncounterTable[], draft: EncounterTable): Save
 	const table: EncounterTable = {
 		...draft,
 		name: draft.name.trim(),
+		dice: draft.dice.trim(),
 		entries: draft.entries
 			.map((entry) => ({ ...entry, text: entry.text.trim(), count: entry.count.trim() }))
 			.sort((a, b) => a.min - b.min)

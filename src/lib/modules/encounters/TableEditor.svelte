@@ -33,6 +33,8 @@
 	const button =
 		'min-h-14 rounded-xl border-2 border-stone-900 px-4 text-lg font-semibold active:bg-stone-200 disabled:border-stone-300 disabled:text-stone-400';
 	const input = 'min-h-12 min-w-0 rounded-xl border-2 border-stone-300 px-3 text-lg';
+	// One tap for the usual table dice; anything else can be typed.
+	const commonDice = ['d6', 'd8', 'd10', 'd12', 'd20', 'd100', '2d6', '3d6'];
 
 	function toDraft(table: EncounterTable): Draft {
 		return {
@@ -68,7 +70,12 @@
 		return encounterView.tables.find((table) => table.id === id);
 	}
 
+	// Custom dice keep their own text: deriving it from the draft would empty
+	// the field while typing "d60", as soon as "d6" matches a button.
+	const customOf = (dice: string): string => (commonDice.includes(dice.trim()) ? '' : dice);
+
 	let draft = $state<Draft>(toDraft($state.snapshot(encounterView.table)));
+	let customDice = $state(customOf($state.snapshot(encounterView.table).dice));
 	let issues = $state<TableIssue[]>([]);
 	let saved = $state(false);
 	// Destructive actions need a second tap within a few seconds.
@@ -89,6 +96,7 @@
 
 	function open(table: EncounterTable): void {
 		draft = toDraft($state.snapshot(table));
+		customDice = customOf(table.dice);
 		issues = [];
 		saved = false;
 		armed = null;
@@ -214,6 +222,43 @@
 		<span class="font-semibold">Name</span>
 		<input class={input} bind:value={draft.name} />
 	</label>
+
+	<div class="flex flex-col gap-2">
+		<span class="font-semibold" id="dice-label">Dice</span>
+		<div class="flex flex-wrap gap-2" role="group" aria-labelledby="dice-label">
+			{#each commonDice as dice (dice)}
+				{@const selected = customDice === '' && draft.dice.trim() === dice}
+				<button
+					type="button"
+					class="min-h-12 min-w-14 rounded-lg text-lg active:bg-stone-200 {selected
+						? 'border-4 border-stone-900 bg-stone-200 font-bold'
+						: 'border-2 border-stone-900 font-semibold'}"
+					aria-pressed={selected}
+					onclick={() => {
+						draft.dice = dice;
+						customDice = '';
+					}}
+				>
+					{dice}
+				</button>
+			{/each}
+			<input
+				class="min-h-12 w-24 rounded-lg px-2 text-lg {customDice !== ''
+					? 'border-4 border-stone-900 bg-stone-200 font-bold'
+					: 'border-2 border-stone-300'}"
+				aria-label="Other dice"
+				placeholder="other"
+				autocapitalize="off"
+				autocomplete="off"
+				spellcheck="false"
+				value={customDice}
+				oninput={(event) => {
+					customDice = event.currentTarget.value;
+					draft.dice = customDice;
+				}}
+			/>
+		</div>
+	</div>
 
 	<div class="flex flex-col gap-3">
 		<h4 class="font-semibold">Entries ({draft.dice}: {range})</h4>

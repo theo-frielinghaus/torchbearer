@@ -1,6 +1,12 @@
 /** A number in [0, 1), like Math.random. */
 export type RandomSource = () => number;
 
+/**
+ * The highest roll dice may reach. Keeps every loop over dice or their range
+ * small, whatever is typed in.
+ */
+export const DICE_LIMIT = 1000;
+
 export interface Dice {
 	count: number;
 	sides: number;
@@ -16,7 +22,7 @@ export function parseDice(notation: string): Dice | null {
 	if (!match) return null;
 	const count = match[1] === '' ? 1 : Number(match[1]);
 	const sides = Number(match[2]);
-	if (count < 1 || sides < 1) return null;
+	if (count < 1 || sides < 1 || count * sides > DICE_LIMIT) return null;
 	return { count, sides };
 }
 
