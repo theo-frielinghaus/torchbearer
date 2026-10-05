@@ -48,11 +48,28 @@ src/
       torch/
       rounds/
       encounters/
+        encounter.ts          one rolled or confirmed encounter: Shadowdark
+                              lookups, rolling, rerolls, modifier, lifecycle
+        table.ts              lookup and changes on a table: find, roll,
+                              confirm, unconfirm, reset used, reset counters
+        validation.ts         table validation for the editor
+        storage.ts            reading and writing tables in localStorage
+        default-tables.ts     the default table data
+        fixtures.ts           test data for the encounter specs
+        encounters.svelte.ts  controller: composes the files above
+        EncounterGenerator.svelte
     components/           components shared by several modules
     danger.ts             effective danger level
     dice.ts               dice logic
+    dice.fixtures.ts      fake random sources for any spec
     types.ts              shared types
 ```
+
+The EncounterGenerator is split by concern so each file stays small: what
+happens in one encounter (`encounter.ts`) is separate from managing the tables
+(`table.ts`, `validation.ts`, `storage.ts`). Each logic file has its own spec
+next to it. The controller imports them and wires them to the session and to
+`localStorage`; the files do not import the controller.
 
 Business logic is pure functions in plain `.ts` files: same input, same output,
 no side effects.
@@ -92,8 +109,10 @@ the EncounterGenerator: someone using only the RoundTracker still needs to know
 that a roll is due, and will roll by hand.
 
 **EncounterGenerator** owns: what the encounter is, once it is established that one
-happens. It never decides whether one happens. It also owns the encounter
-tables and their persistence.
+happens. It never decides whether one happens. It owns the confirmed
+`encounter` and its lifecycle (confirm, end, cancel), and the encounter tables
+and their persistence. The GM can roll an encounter at any time, with or
+without a check.
 
 Write access rule: every field in the session store has exactly one module that
 may set it. All others only read. Exceptions must be documented in the store.
@@ -123,12 +142,32 @@ export interface Note {
 	round: number;
 	text: string;
 	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
+	encounterId?: string; // set on the RoundTracker's notes about an encounter
 }
 
 export interface EncounterCheck {
 	round: number; // round the check was rolled in
 	roll: number; // d6
 	encounter: boolean; // roll was a 1, so readers never apply the rule themselves
+}
+
+export type Distance = 'close' | 'near' | 'far';
+export type Attitude = 'hostile' | 'suspicious' | 'neutral' | 'curious' | 'friendly';
+export type Activity = 'hunting' | 'eating' | 'nesting' | 'socializing' | 'guarding' | 'sleeping';
+
+export interface RolledEncounter {
+	roll: number; // on the table dice
+	entry: EncounterEntry; // as it was when rolled
+	count: number; // group size, 1 for a single creature
+	distance: { roll: number; range: Distance };
+	reaction: { roll: number; modifier: number; attitude: Attitude };
+	activity: { roll: number; activity: Activity };
+}
+
+export interface ConfirmedEncounter extends RolledEncounter {
+	id: string;
+	tableId: string;
+	status: 'active' | 'over' | 'cancelled';
 }
 
 export interface SessionState {
@@ -140,7 +179,8 @@ export interface SessionState {
 	roundsSinceCheck: number;
 	lastEncounterCheck: EncounterCheck | null;
 	torch: TorchState;
-	history: Omit<SessionState, 'history' | 'torch'>[]; // snapshots for undo
+	encounter: ConfirmedEncounter | null;
+	history: Omit<SessionState, 'history' | 'torch' | 'encounter'>[]; // snapshots for undo
 }
 ```
 
@@ -199,6 +239,23 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
   untouched. The EncounterGenerator reads this field to learn that an
   encounter happens.
 
+### Encounter
+
+The EncounterGenerator is the only writer of `encounter`.
+
+- Rolled: the result lives in the generator's UI state only, not in the
+  session. Every roll can be rerolled.
+- Confirmed: the encounter is written to `encounter` with status `'active'`
+  and a one-shot entry is marked used. From now on only the reaction modifier
+  can change; there are no rerolls.
+- Ended ("End encounter"): status becomes `'over'`. It happened in the game.
+- Cancelled ("Cancel encounter", e.g. confirmed by mistake): status becomes
+  `'cancelled'` and the entry's `used` returns to what it was when rolled. It
+  never happened in the game.
+- End and cancel only apply to an active encounter.
+- Confirming a new encounter while one is active replaces it. The old one
+  counts as over.
+
 ### Undo
 
 Undo is a snapshot stack, not a diff. At session scale this is not a
@@ -209,6 +266,9 @@ performance concern.
   that round are kept. Anything changed after the round change is lost.
 - Undo restores `baseDangerLevel` as the snapshot holds it.
 - Torch state is not part of the snapshot. Undo never touches the timer.
+- The encounter is not part of the snapshot either. Undo never touches it:
+  confirming also changes the tables in `localStorage`, which undo cannot
+  restore.
 
 ### Effects
 
@@ -223,11 +283,19 @@ performance concern.
 - The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect,
   an effect reaching 0, a manual change of the base danger level, an encounter
   check rolling an encounter, combat mode starting and ending, the torch going
-  out, and the torch being relit after darkness. Notes the GM writes are
-  `kind: 'gm'`.
+  out, the torch being relit after darkness, an encounter being confirmed,
+  its attitude changing through the reaction modifier, and an encounter being
+  over. Notes the GM writes are `kind: 'gm'`.
 - The TorchTimer never writes notes. The RoundTracker watches
   `torch.burnedOut` and writes the torch notes itself, so "relit" only means
   the end of darkness.
+- The EncounterGenerator never writes notes either. The RoundTracker watches
+  `encounter` and writes the encounter notes itself, tagged with
+  `encounterId`.
+- Cancelling an encounter is a technical correction, not something that
+  happens in the game: the RoundTracker removes every note tagged with that
+  encounter, from `notes` and from the `history` snapshots, instead of adding
+  one. Notes the GM wrote stay.
 
 ## Encounter tables
 
@@ -240,8 +308,10 @@ export interface EncounterEntry {
 	min: number;
 	max: number;
 	text: string;
+	count: string; // group size: dice ('2d4') or fixed ('3'); '1' for a single creature
 	oneShot: boolean; // struck through after confirmation
 	used: boolean;
+	timesConfirmed: number; // how often this encounter happened
 }
 
 export interface EncounterTable {
@@ -252,16 +322,46 @@ export interface EncounterTable {
 }
 ```
 
-- Lookup: `entries.find(e => roll >= e.min && roll <= e.max)`
+- Lookup: `entries.find(e => roll >= e.min && roll <= e.max)`. A roll below
+  or above all entries takes the lowest or highest entry.
+- Rolling on a table never fails unless the table is empty: a roll in a gap
+  between entries is rerolled until it lands on one. If no roll of the dice
+  can land on an entry, the nearest entry is taken instead of rerolling
+  forever. Only an empty table gives no result.
+- `count` is never missing: a single creature is `'1'`, not `null`. `null`
+  would mean the data is missing, which it is not.
 - `oneShot: true` means the entry is struck through once the encounter is
   confirmed. Wide ranges are usually repeatable, narrow ones often unique. The
   user decides when creating the entry.
 - Tables are stored in `localStorage`, including `used`. Struck-through entries
   stay struck across sessions. The editor offers a "reset used" action.
+- `timesConfirmed` counts every confirmation of an entry, one-shot or not, so
+  the GM can play on repeated meetings with the same kind of creature. It is
+  stored with the table. Cancelling an encounter counts it back down by one.
+  "Reset used" does not touch it; the editor offers a separate "reset
+  counters" action, e.g. for a new dungeon, ingame time period or entirely new campaign.
 - Gaps and overlaps are validated by the editor on save, not by the roll logic
   at runtime.
 - The frontend hardcodes `dice` to `'2d6'` for now. The data structure and the
   dice logic must not assume it.
+- Rolling an encounter rolls everything the GM needs at once (Shadowdark
+  rules), in this order:
+  - the table entry
+  - its group size, unless `count` is a fixed number
+  - distance (d6): 1 close, 2–4 near, 5–6 far
+  - reaction (2d6 + modifier): 6 or less hostile, 7–8 suspicious, 9 neutral,
+    10–11 curious, 12 or more friendly
+  - activity (2d6): 2–4 hunting, 5–6 eating, 7–8 building/nesting, 9–10
+    socializing/playing, 11 guarding, 12 sleeping
+- The reaction modifier is the CHA modifier of whoever faces the creatures,
+  entered by the GM. It is not a roll: it can be set before or after rolling,
+  even after the encounter is confirmed, because the table often has to play
+  the start of the encounter to know who speaks. Changing it recomputes the
+  attitude from the same roll.
+- Every roll can be rerolled on its own, or all together. Rerolling the entry
+  also rerolls the group size. Rerolling keeps the modifier.
+- With nothing stored, or nothing readable, the app starts with a default
+  2d6 table. A stored empty list stays empty.
 
 ## UI conventions
 
@@ -293,6 +393,8 @@ export interface EncounterTable {
   - A banner stays until dismissed or until the next round starts. If the
     RoundTracker is off, it stays until dismissed.
 - Expired effects stay visible until the next round change.
+- The EncounterGenerator shows how often an entry was confirmed, both with a
+  rolled result and in the table, e.g. "met 3×".
 - "Next round" is the only filled button and is clearly larger than everything
   else.
 - Anything configurational lives in the settings modal. The main area shows only
@@ -337,6 +439,9 @@ Logic is developed test-first. UI is not.
   gaps or overlaps.
 - Dice tests must be deterministic: inject the random source instead of
   calling `Math.random` directly.
+- Fake random sources live in `lib/dice.fixtures.ts` and may be used by any
+  spec. Test data of a module (`modules/<module>/fixtures.ts`) stays inside
+  that module, like everything else used by only one module.
 
 ## Working style
 
