@@ -12,6 +12,7 @@
 		noteEncounterChanges,
 		noteTorchChanges,
 		rollCheck,
+		skipCheck,
 		startEffect,
 		undoRound,
 		writeNote
@@ -152,7 +153,13 @@
 	<div class="flex flex-col gap-2">
 		<h3 class="text-lg font-bold">Encounter check</h3>
 		<p class={due ? 'font-bold text-red-800' : 'text-stone-600'}>{checkStatus}</p>
-		<button type="button" class={button} onclick={rollCheck}>Roll encounter check</button>
+		<div class="flex gap-2">
+			<button type="button" class="{button} flex-1" onclick={rollCheck}>Roll encounter check</button
+			>
+			{#if due}
+				<button type="button" class={button} onclick={skipCheck}>Skip</button>
+			{/if}
+		</div>
 		<!-- Only the current round: older results would read as if they still applied. -->
 		{#if session.lastEncounterCheck?.round === session.round}
 			{@const check = session.lastEncounterCheck}

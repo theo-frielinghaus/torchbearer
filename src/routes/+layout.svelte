@@ -5,8 +5,7 @@
 	import StatusBar from '$lib/components/StatusBar.svelte';
 	import { session } from '$lib/stores/session.svelte';
 	import { torchView } from '$lib/modules/torch/torch.svelte';
-	import { getExpiredEffects, isEncounterCheckDue } from '$lib/modules/rounds/rounds';
-	import { rollCheck, skipCheck } from '$lib/modules/rounds/rounds.svelte';
+	import { getExpiredEffects } from '$lib/modules/rounds/rounds';
 	import { effectiveDanger } from '$lib/danger';
 
 	let { children } = $props();
@@ -21,27 +20,10 @@
 	// Banner key → round it was dismissed in, so it comes back on the next round.
 	let dismissed = $state<Record<string, number>>({});
 
-	// Derived from state, in the order encounter, torch, effects.
+	// Derived from state. Only for notices that need the GM somewhere else than
+	// where they happen; the encounter check lives in the RoundTracker.
 	const banners = $derived.by(() => {
 		const list: BannerItem[] = [];
-		if (isEncounterCheckDue(session.roundsSinceCheck, effectiveDanger(session))) {
-			list.push({
-				key: 'check-due',
-				title: 'Encounter check due',
-				actions: [
-					{ label: 'Roll', onclick: rollCheck },
-					{ label: 'Skip', onclick: skipCheck }
-				]
-			});
-		}
-		const check = session.lastEncounterCheck;
-		if (check && check.round === session.round) {
-			list.push({
-				key: `check-${check.round}-${check.roll}`,
-				title: check.encounter ? 'Encounter!' : 'No encounter',
-				detail: `Rolled ${check.roll}`
-			});
-		}
 		const expired = getExpiredEffects(session.effects);
 		if (expired.length > 0) {
 			list.push({
