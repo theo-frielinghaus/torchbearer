@@ -60,6 +60,7 @@ src/
         encounters.svelte.ts  controller: composes the files above
         EncounterGenerator.svelte
         EncounterCard.svelte  one rolled or confirmed encounter
+        TableEditor.svelte    the table editor in the settings modal
     components/           components shared by several modules
     danger.ts             effective danger level
     dice.ts               dice logic
@@ -383,6 +384,13 @@ export interface EncounterTable {
   table when there are no issues, otherwise the issues are shown.
 - Validation also reports an empty table name and empty entry texts.
 - Saving keeps `used` and `timesConfirmed`: editing a table is not playing it.
+- The draft starts when the settings modal opens, so it always starts from
+  the current tables.
+- Deleting a table, "reset used" and "reset counters" need a second tap
+  within a few seconds. The resets apply to the stored table right away and
+  keep unsaved edits in the draft.
+- Switching the active table discards a rolled, unconfirmed result: it
+  belongs to the table it was rolled on.
 - An entry's range is one text field: "7" is a single value, "6-8" a range.
   Dashes typed by phone keyboards count as hyphens, and reversed ends are
   swapped instead of rejected.
