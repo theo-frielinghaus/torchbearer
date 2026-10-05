@@ -11,7 +11,8 @@
 		encounterView,
 		endActive,
 		reroll,
-		rollNewEncounter
+		rollNewEncounter,
+		selectTable
 	} from './encounters.svelte';
 
 	const button =
@@ -26,8 +27,21 @@
 <section class="flex flex-1 flex-col gap-6 p-4">
 	<h2 class="text-xl font-bold">Encounter Generator</h2>
 
-	{#if !encounterView.table || encounterView.table.entries.length === 0}
-		<p class="text-stone-600">No encounter table.</p>
+	{#if encounterView.tables.length > 1}
+		<select
+			class="min-h-14 rounded-xl border-2 border-stone-900 px-3 text-lg font-semibold"
+			aria-label="Encounter table"
+			value={encounterView.table.id}
+			onchange={(event) => selectTable(event.currentTarget.value)}
+		>
+			{#each encounterView.tables as table (table.id)}
+				<option value={table.id}>{table.name}</option>
+			{/each}
+		</select>
+	{/if}
+
+	{#if encounterView.table.entries.length === 0}
+		<p class="text-stone-600">This table has no entries yet. Add some in the settings.</p>
 	{:else}
 		{#if encounterView.checkPending}
 			<p class="rounded-xl bg-red-100 p-3 text-lg font-semibold text-red-900">

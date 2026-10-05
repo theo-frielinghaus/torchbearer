@@ -3,9 +3,11 @@ import type { EncounterEntry, EncounterTable } from '$lib/types';
 import { isValidGroupSize } from './encounter';
 
 export type TableIssue =
+	| { kind: 'emptyName' }
 	| { kind: 'invalidDice' }
 	| { kind: 'invalidRange'; entryId: string }
 	| { kind: 'outOfRange'; entryId: string }
+	| { kind: 'emptyText'; entryId: string }
 	| { kind: 'invalidCount'; entryId: string }
 	| { kind: 'gap'; min: number; max: number }
 	| { kind: 'overlap'; min: number; max: number };
@@ -15,20 +17,26 @@ function hasValidRange(entry: EncounterEntry): boolean {
 }
 
 /**
- * Entry problems first, in entry order, then gaps and overlaps as runs of
- * values in ascending order. An empty list means the table can be saved.
+ * The name first, then entry problems in entry order, then gaps and overlaps
+ * as runs of values in ascending order. An empty list means the table can be
+ * saved.
  */
 export function validateTable(table: EncounterTable): TableIssue[] {
+	const issues: TableIssue[] = [];
+	if (table.name.trim() === '') issues.push({ kind: 'emptyName' });
+
 	const dice = parseDice(table.dice);
-	if (!dice) return [{ kind: 'invalidDice' }];
+	if (!dice) return [...issues, { kind: 'invalidDice' }];
 	const range = diceRange(dice);
 
-	const issues: TableIssue[] = [];
 	for (const entry of table.entries) {
 		if (!hasValidRange(entry)) {
 			issues.push({ kind: 'invalidRange', entryId: entry.id });
 		} else if (entry.min < range.min || entry.max > range.max) {
 			issues.push({ kind: 'outOfRange', entryId: entry.id });
+		}
+		if (entry.text.trim() === '') {
+			issues.push({ kind: 'emptyText', entryId: entry.id });
 		}
 		if (!isValidGroupSize(entry.count)) {
 			issues.push({ kind: 'invalidCount', entryId: entry.id });

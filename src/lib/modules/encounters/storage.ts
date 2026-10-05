@@ -35,8 +35,9 @@ export function serializeTables(tables: EncounterTable[]): string {
 }
 
 /**
- * Anything unreadable falls back to the default tables; a malformed table is
- * dropped. Only the shape is checked, saved tables passed validation.
+ * Anything unreadable, and an empty list, falls back to the default tables; a
+ * malformed table is dropped. Only the shape is checked, saved tables passed
+ * validation.
  */
 export function parseTables(raw: string | null): EncounterTable[] {
 	if (raw === null) return structuredClone(DEFAULT_TABLES);
@@ -46,6 +47,6 @@ export function parseTables(raw: string | null): EncounterTable[] {
 	} catch {
 		return structuredClone(DEFAULT_TABLES);
 	}
-	if (!Array.isArray(parsed)) return structuredClone(DEFAULT_TABLES);
+	if (!Array.isArray(parsed) || parsed.length === 0) return structuredClone(DEFAULT_TABLES);
 	return parsed.filter(isTable);
 }
