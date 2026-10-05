@@ -1,4 +1,4 @@
-import { parseDice, rollDice, rollDie, type Dice, type RandomSource } from '$lib/dice';
+import { DICE_LIMIT, parseDice, rollDice, rollDie, type Dice, type RandomSource } from '$lib/dice';
 import type {
 	Activity,
 	Attitude,
@@ -38,7 +38,7 @@ export function encounterActivity(roll: number): Activity {
 function fixedGroupSize(count: string): number | null {
 	if (!/^\d+$/.test(count)) return null;
 	const size = Number(count);
-	return size >= 1 ? size : null;
+	return size >= 1 && size <= DICE_LIMIT ? size : null;
 }
 
 export function isValidGroupSize(count: string): boolean {
