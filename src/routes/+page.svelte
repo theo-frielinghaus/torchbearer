@@ -5,6 +5,7 @@
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
 	import EncounterGenerator from '$lib/modules/encounters/EncounterGenerator.svelte';
 	import { session } from '$lib/stores/session.svelte';
+	import { encounterView, rollNewEncounter } from '$lib/modules/encounters/encounters.svelte';
 	import { effectiveDanger } from '$lib/danger';
 	import { isEncounterCheckDue } from '$lib/modules/rounds/rounds';
 
@@ -12,13 +13,18 @@
 		isEncounterCheckDue(session.roundsSinceCheck, effectiveDanger(session))
 	);
 
+	let active = $state<ModuleId>('torch');
+
+	function rollEncounterFromCheck(): void {
+		rollNewEncounter();
+		active = 'encounters';
+	}
+
 	const tabs: { id: ModuleId; label: string; alert?: boolean; badge?: string }[] = $derived([
 		{ id: 'torch', label: 'Torch', alert: session.torch.burnedOut },
 		{ id: 'rounds', label: 'Rounds', badge: checkDue ? 'encounter check due' : undefined },
 		{ id: 'encounters', label: 'Encounters' }
 	]);
-
-	let active = $state<ModuleId>('torch');
 </script>
 
 <main
@@ -28,7 +34,9 @@
 		<TorchTimer />
 	</div>
 	<div class={active === 'rounds' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
-		<RoundTracker />
+		<RoundTracker
+			onrollencounter={encounterView.checkPending ? rollEncounterFromCheck : undefined}
+		/>
 	</div>
 	<div class={active === 'encounters' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
 		<EncounterGenerator />
