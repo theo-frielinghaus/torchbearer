@@ -17,6 +17,16 @@
 		writeNote
 	} from './rounds.svelte';
 
+	interface Props {
+		/**
+		 * Set by the page while another module can roll what the encounter is.
+		 * The RoundTracker does not know which module that is.
+		 */
+		onrollencounter?: () => void;
+	}
+
+	let { onrollencounter }: Props = $props();
+
 	const levels: DangerLevel[] = ['safe', 'unsafe', 'risky', 'deadly'];
 	const button =
 		'min-h-14 rounded-xl border-2 border-stone-900 px-4 text-lg font-semibold active:bg-stone-200 disabled:border-stone-300 disabled:text-stone-400';
@@ -154,6 +164,11 @@
 					no encounter
 				{/if}
 			</p>
+			{#if check.encounter && onrollencounter}
+				<button type="button" class="{button} self-end" onclick={onrollencounter}>
+					Roll encounter
+				</button>
+			{/if}
 		{/if}
 	</div>
 
