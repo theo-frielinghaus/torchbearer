@@ -9,6 +9,7 @@
 		changeCombatMode,
 		changeDangerLevel,
 		endEffect,
+		noteEncounterChanges,
 		noteTorchChanges,
 		rollCheck,
 		startEffect,
@@ -26,6 +27,7 @@
 		}`;
 
 	$effect(noteTorchChanges);
+	$effect(noteEncounterChanges);
 
 	const level = $derived(effectiveDanger(session));
 	// The torch overrides the base level, which comes back once it is relit.
