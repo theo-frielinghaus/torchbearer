@@ -144,4 +144,27 @@ describe('validateTable', () => {
 	it('reports only invalid dice, since there is no range to check against', () => {
 		expect(validateTable(table([entry('a', 2, 12)], '2x6'))).toEqual([{ kind: 'invalidDice' }]);
 	});
+
+	// With several tables, the picker needs a name to show.
+	describe('names and texts', () => {
+		it.each(['', '   '])('reports the table name %j as empty, before everything else', (name) => {
+			expect(validateTable({ ...table([entry('a', 2, 5)]), name })).toEqual([
+				{ kind: 'emptyName' },
+				{ kind: 'gap', min: 6, max: 12 }
+			]);
+		});
+
+		it('reports an empty name even with invalid dice', () => {
+			expect(validateTable({ ...table([], '2x6'), name: '' })).toEqual([
+				{ kind: 'emptyName' },
+				{ kind: 'invalidDice' }
+			]);
+		});
+
+		it.each(['', '   '])('reports the entry text %j as empty', (text) => {
+			expect(validateTable(table([entry('a', 2, 12, { text })]))).toEqual([
+				{ kind: 'emptyText', entryId: 'a' }
+			]);
+		});
+	});
 });

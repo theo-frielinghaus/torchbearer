@@ -2,14 +2,40 @@ import { describe, expect, it } from 'vitest';
 import type { EncounterEntry } from '$lib/types';
 import { sequence, landOn, counting } from '$lib/dice.fixtures';
 import { entry, table, crypt, gappy, confirmed } from './fixtures';
+import { DEFAULT_TABLES } from './default-tables';
 import {
 	findEntry,
+	findTable,
 	rollOnTable,
 	confirmEncounter,
 	unconfirmEncounter,
 	resetUsed,
 	resetCounters
 } from './table';
+
+// The generator rolls on the table the GM picked. The choice is remembered by
+// id, which may point to a table that was deleted since. Always returns a
+// table, so the generator can always roll.
+describe('findTable', () => {
+	const swamp = { ...table([entry('x', 2, 12)]), id: 't2', name: 'Swamp' };
+
+	it('finds the table with the remembered id', () => {
+		expect(findTable([crypt, swamp], 't2')).toBe(swamp);
+	});
+
+	it('falls back to the first table when nothing is remembered', () => {
+		expect(findTable([crypt, swamp], null)).toBe(crypt);
+	});
+
+	it('falls back to the first table when the remembered one is gone', () => {
+		expect(findTable([crypt, swamp], 'deleted')).toBe(crypt);
+	});
+
+	it('falls back to the default table when there are no tables', () => {
+		expect(findTable([], 't1')).toEqual(DEFAULT_TABLES[0]);
+		expect(findTable([], null)).toEqual(DEFAULT_TABLES[0]);
+	});
+});
 
 describe('findEntry', () => {
 	it('finds the entry whose range contains the roll', () => {
