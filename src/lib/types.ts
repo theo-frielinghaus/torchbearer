@@ -27,6 +27,25 @@ export interface EncounterCheck {
 	encounter: boolean; // roll was a 1, so readers never apply the rule themselves
 }
 
+export type Distance = 'close' | 'near' | 'far';
+export type Attitude = 'hostile' | 'suspicious' | 'neutral' | 'curious' | 'friendly';
+export type Activity = 'hunting' | 'eating' | 'nesting' | 'socializing' | 'guarding' | 'sleeping';
+
+export interface RolledEncounter {
+	roll: number; // on the table dice
+	entry: EncounterEntry; // as it was when rolled
+	count: number; // group size, 1 for a single creature
+	distance: { roll: number; range: Distance };
+	reaction: { roll: number; modifier: number; attitude: Attitude };
+	activity: { roll: number; activity: Activity };
+}
+
+export interface ConfirmedEncounter extends RolledEncounter {
+	id: string;
+	tableId: string;
+	status: 'active' | 'over' | 'cancelled';
+}
+
 export interface SessionState {
 	baseDangerLevel: DangerLevel;
 	round: number;
@@ -44,8 +63,10 @@ export interface EncounterEntry {
 	min: number;
 	max: number;
 	text: string;
+	count: string; // group size: dice ('2d4') or fixed ('3'); '1' for a single creature
 	oneShot: boolean; // struck through after confirmation
 	used: boolean;
+	timesConfirmed: number; // how often this encounter happened
 }
 
 export interface EncounterTable {
