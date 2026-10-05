@@ -14,9 +14,10 @@ describe('serializeTables / parseTables', () => {
 		expect(parseTables(serializeTables(tables))).toEqual(tables);
 	});
 
-	// The GM deleted every table on purpose: the defaults do not come back.
-	it('round-trips an empty list', () => {
-		expect(parseTables(serializeTables([]))).toEqual([]);
+	// There is always at least one table, so the generator and the counters
+	// never meet a table that is not stored.
+	it('returns the default tables for an empty list', () => {
+		expect(parseTables(serializeTables([]))).toEqual(DEFAULT_TABLES);
 	});
 
 	it('returns the default tables when nothing is stored', () => {
