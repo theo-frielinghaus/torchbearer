@@ -36,9 +36,11 @@ describe('serializeTables / parseTables', () => {
 		expect(parseTables(raw)).toEqual([crypt]);
 	});
 
+	const swamp = { ...table([entry('x', 2, 12)]), id: 't2', name: 'Swamp' };
+
 	it('drops a table with a malformed entry', () => {
 		const broken = { ...crypt, entries: [...crypt.entries, { id: 'z', min: '2' }] };
-		expect(parseTables(JSON.stringify([broken]))).toEqual([]);
+		expect(parseTables(JSON.stringify([broken, swamp]))).toEqual([swamp]);
 	});
 
 	it.each([
@@ -48,7 +50,13 @@ describe('serializeTables / parseTables', () => {
 		['timesConfirmed', undefined]
 	])('drops a table whose entry has %s %j', (field, value) => {
 		const broken = { ...crypt, entries: [{ ...crypt.entries[0], [field]: value }] };
-		expect(parseTables(JSON.stringify([broken]))).toEqual([]);
+		expect(parseTables(JSON.stringify([broken, swamp]))).toEqual([swamp]);
+	});
+
+	// There is always at least one table, also when nothing stored is readable.
+	it('returns the default tables when every table is malformed', () => {
+		const broken = { ...crypt, entries: [{ id: 'z', min: '2' }] };
+		expect(parseTables(JSON.stringify([broken, { id: 't2' }]))).toEqual(DEFAULT_TABLES);
 	});
 
 	// Saved tables passed validation; parsing only checks the shape.

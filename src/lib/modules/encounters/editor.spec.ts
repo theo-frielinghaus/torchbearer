@@ -88,6 +88,11 @@ describe('saveTable', () => {
 		});
 	});
 
+	it('trims the dice', () => {
+		const d20 = table([entry('a', 1, 20)], ' d20 ');
+		expect(saveTable([], d20)).toEqual({ ok: true, tables: [{ ...d20, dice: 'd20' }] });
+	});
+
 	it('validates the trimmed draft', () => {
 		const blank = table([entry('a', 2, 12, { text: '   ' })]);
 		expect(saveTable([], blank)).toEqual({
