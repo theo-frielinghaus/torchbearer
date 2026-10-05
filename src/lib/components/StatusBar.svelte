@@ -7,9 +7,10 @@
 		dangerLevel: DangerLevel;
 		combatMode: boolean;
 		darkness: boolean;
+		onsettings: () => void;
 	}
 
-	let { timer, round, dangerLevel, combatMode, darkness }: Props = $props();
+	let { timer, round, dangerLevel, combatMode, darkness, onsettings }: Props = $props();
 
 	const tint: Record<DangerLevel, string> = {
 		safe: 'bg-emerald-700',
@@ -57,6 +58,7 @@
 		type="button"
 		class="ml-auto flex size-12 items-center justify-center rounded-full hover:bg-white/20"
 		aria-label="Settings"
+		onclick={onsettings}
 	>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"

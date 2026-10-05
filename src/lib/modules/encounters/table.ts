@@ -1,5 +1,14 @@
 import { diceRange, parseDice, rollDice, type RandomSource } from '$lib/dice';
 import type { ConfirmedEncounter, EncounterEntry, EncounterTable } from '$lib/types';
+import { DEFAULT_TABLES } from './default-tables';
+
+/**
+ * The table with the remembered id, else the first table, else the default
+ * table, so the generator can always roll.
+ */
+export function findTable(tables: EncounterTable[], id: string | null): EncounterTable {
+	return tables.find((table) => table.id === id) ?? tables[0] ?? structuredClone(DEFAULT_TABLES[0]);
+}
 
 /**
  * A roll below or above all entries takes the lowest or highest entry. A roll

@@ -2,9 +2,11 @@
 	import '../app.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import Banner from '$lib/components/Banner.svelte';
+	import Modal from '$lib/components/Modal.svelte';
 	import StatusBar from '$lib/components/StatusBar.svelte';
 	import { session } from '$lib/stores/session.svelte';
 	import { torchView } from '$lib/modules/torch/torch.svelte';
+	import TableEditor from '$lib/modules/encounters/TableEditor.svelte';
 	import { getExpiredEffects } from '$lib/modules/rounds/rounds';
 	import { effectiveDanger } from '$lib/danger';
 
@@ -16,6 +18,8 @@
 		detail?: string;
 		actions?: { label: string; onclick: () => void }[];
 	}
+
+	let settingsOpen = $state(false);
 
 	// Banner key → round it was dismissed in, so it comes back on the next round.
 	let dismissed = $state<Record<string, number>>({});
@@ -48,6 +52,7 @@
 		dangerLevel={effectiveDanger(session)}
 		combatMode={session.combatMode}
 		darkness={session.torch.burnedOut}
+		onsettings={() => (settingsOpen = true)}
 	/>
 	{#each banners as banner (banner.key)}
 		<Banner
@@ -59,3 +64,8 @@
 	{/each}
 	{@render children?.()}
 </div>
+
+<Modal title="Settings" open={settingsOpen} onclose={() => (settingsOpen = false)}>
+	<!-- Mounted only while open, so the editor starts from the current tables. -->
+	{#if settingsOpen}<TableEditor />{/if}
+</Modal>

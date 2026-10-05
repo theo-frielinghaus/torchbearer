@@ -1,10 +1,13 @@
 import { session } from '$lib/stores/session.svelte';
 import type { EncounterCheck, EncounterTable, RolledEncounter } from '$lib/types';
 import * as logic from './encounter';
+import { deleteTable, saveTable } from './editor';
 import { parseTables, serializeTables } from './storage';
-import { confirmEncounter, unconfirmEncounter } from './table';
+import { confirmEncounter, findTable, resetCounters, resetUsed, unconfirmEncounter } from './table';
+import type { TableIssue } from './validation';
 
 const STORAGE_KEY = 'torchbearer.encounterTables';
+const ACTIVE_TABLE_KEY = 'torchbearer.activeTable';
 
 function loadTables(): EncounterTable[] {
 	try {
@@ -15,8 +18,17 @@ function loadTables(): EncounterTable[] {
 	}
 }
 
+function loadActiveTableId(): string | null {
+	try {
+		return localStorage.getItem(ACTIVE_TABLE_KEY);
+	} catch {
+		return null;
+	}
+}
+
 const state = $state({
 	tables: loadTables(),
+	activeTableId: loadActiveTableId(),
 	rolled: null as RolledEncounter | null,
 	// Set before rolling; a rolled or confirmed encounter carries its own.
 	modifier: 0,
@@ -26,6 +38,15 @@ const state = $state({
 
 // A counter instead of crypto.randomUUID(), which is missing on plain http.
 let nextEncounterId = 0;
+let nextStoredId = 0;
+
+/**
+ * Table and entry ids are stored across sessions, so a counter alone would
+ * repeat after a reload; the time keeps them apart.
+ */
+export function createId(prefix: string): string {
+	return `${prefix}-${Date.now().toString(36)}-${(nextStoredId++).toString(36)}`;
+}
 
 function saveTables(tables: EncounterTable[]): void {
 	state.tables = tables;
@@ -36,8 +57,12 @@ function saveTables(tables: EncounterTable[]): void {
 	}
 }
 
-function activeTable(): EncounterTable | undefined {
-	return $state.snapshot(state.tables)[0];
+function activeTable(): EncounterTable {
+	return findTable($state.snapshot(state.tables), state.activeTableId);
+}
+
+function updateTable(id: string, change: (table: EncounterTable) => EncounterTable): void {
+	saveTables($state.snapshot(state.tables).map((t) => (t.id === id ? change(t) : t)));
 }
 
 function sameCheck(a: EncounterCheck | null, b: EncounterCheck | null): boolean {
@@ -45,8 +70,11 @@ function sameCheck(a: EncounterCheck | null, b: EncounterCheck | null): boolean 
 }
 
 export const encounterView = {
-	get table(): EncounterTable | undefined {
-		return state.tables[0];
+	get table(): EncounterTable {
+		return findTable(state.tables, state.activeTableId);
+	},
+	get tables(): EncounterTable[] {
+		return state.tables;
 	},
 	get rolled(): RolledEncounter | null {
 		return state.rolled;
@@ -69,7 +97,6 @@ export const encounterView = {
 
 export function rollNewEncounter(): void {
 	const table = activeTable();
-	if (!table) return;
 	state.rolled = logic.rollEncounter(table, Math.random, state.modifier) ?? null;
 	state.handledCheck = $state.snapshot(session.lastEncounterCheck);
 }
@@ -79,7 +106,7 @@ export type Reroll = 'entry' | 'count' | 'distance' | 'reaction' | 'activity' | 
 export function reroll(what: Reroll): void {
 	const table = activeTable();
 	const rolled = $state.snapshot(state.rolled);
-	if (!table || !rolled) return;
+	if (!rolled) return;
 	const random = Math.random;
 	const rerolls: Record<Reroll, () => RolledEncounter> = {
 		entry: () => logic.rerollEntry(table, rolled, random),
@@ -116,12 +143,8 @@ export function changeActiveModifier(modifier: number): void {
 export function confirmRolled(): void {
 	const table = activeTable();
 	const rolled = $state.snapshot(state.rolled);
-	if (!table || !rolled) return;
-	saveTables(
-		$state
-			.snapshot(state.tables)
-			.map((t) => (t.id === table.id ? confirmEncounter(t, rolled.entry.id) : t))
-	);
+	if (!rolled) return;
+	updateTable(table.id, (t) => confirmEncounter(t, rolled.entry.id));
 	session.encounter = logic.startEncounter(rolled, `encounter-${nextEncounterId++}`, table.id);
 	state.rolled = null;
 }
@@ -136,4 +159,35 @@ export function cancelActive(): void {
 	if (encounter?.status !== 'active') return;
 	saveTables($state.snapshot(state.tables).map((t) => unconfirmEncounter(t, encounter)));
 	session.encounter = logic.cancelEncounter(encounter);
+}
+
+/** A rolled result belongs to its table, so switching tables discards it. */
+export function selectTable(id: string): void {
+	state.activeTableId = id;
+	state.rolled = null;
+	try {
+		localStorage.setItem(ACTIVE_TABLE_KEY, id);
+	} catch {
+		// Not remembered; the first table is used after a reload.
+	}
+}
+
+/** Returns the issues; an empty list means the table was saved. */
+export function saveEditedTable(draft: EncounterTable): TableIssue[] {
+	const result = saveTable($state.snapshot(state.tables), draft);
+	if (!result.ok) return result.issues;
+	saveTables(result.tables);
+	return [];
+}
+
+export function removeTable(id: string): void {
+	saveTables(deleteTable($state.snapshot(state.tables), id));
+}
+
+export function resetUsedOf(id: string): void {
+	updateTable(id, resetUsed);
+}
+
+export function resetCountersOf(id: string): void {
+	updateTable(id, resetCounters);
 }
