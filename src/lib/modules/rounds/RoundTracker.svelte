@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { effectiveDanger } from '$lib/danger';
 	import { session } from '$lib/stores/session.svelte';
+	import { settings } from '$lib/stores/settings.svelte';
 	import type { DangerLevel, Note } from '$lib/types';
 	import EffectList from './EffectList.svelte';
 	import { ENCOUNTER_CHECK_INTERVAL, formatNotes, isEncounterCheckDue } from './rounds';
@@ -40,7 +41,8 @@
 	$effect(noteTorchChanges);
 	$effect(noteEncounterChanges);
 
-	const level = $derived(effectiveDanger(session));
+	// The RoundTracker is on, so there always is a level.
+	const level = $derived(effectiveDanger(session, settings.modules) ?? session.baseDangerLevel);
 	// The torch overrides the base level, which comes back once it is relit.
 	const overridden = $derived(level !== session.baseDangerLevel);
 	const due = $derived(isEncounterCheckDue(session.roundsSinceCheck, level));

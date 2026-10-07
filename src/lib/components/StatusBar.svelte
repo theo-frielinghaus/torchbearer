@@ -2,9 +2,9 @@
 	import type { DangerLevel } from '$lib/types';
 
 	interface Props {
-		timer: string;
-		round: number;
-		dangerLevel: DangerLevel;
+		timer: string | null; // null hides the timer slot
+		round: number | null; // null hides the round
+		dangerLevel: DangerLevel | null; // null hides the level, the bar turns neutral
 		combatMode: boolean;
 		darkness: boolean;
 		onsettings: () => void;
@@ -21,7 +21,9 @@
 </script>
 
 <header
-	class="flex items-center gap-4 px-4 pt-[env(safe-area-inset-top)] text-white {tint[dangerLevel]}"
+	class="flex min-h-14 items-center gap-4 px-4 pt-[env(safe-area-inset-top)] text-white {dangerLevel
+		? tint[dangerLevel]
+		: 'bg-stone-600'}"
 >
 	{#if darkness}
 		<span
@@ -41,7 +43,7 @@
 			</svg>
 			Darkness
 		</span>
-	{:else}
+	{:else if timer !== null}
 		<span class="min-h-14 py-3 font-mono text-2xl font-bold tabular-nums">{timer}</span>
 	{/if}
 	{#if combatMode}
@@ -52,8 +54,12 @@
 			Combat
 		</span>
 	{/if}
-	<span class="text-lg font-semibold">Round {round}</span>
-	<span class="text-lg font-semibold capitalize">{dangerLevel}</span>
+	{#if round !== null}
+		<span class="text-lg font-semibold">Round {round}</span>
+	{/if}
+	{#if dangerLevel}
+		<span class="text-lg font-semibold capitalize">{dangerLevel}</span>
+	{/if}
 	<button
 		type="button"
 		class="ml-auto flex size-12 items-center justify-center rounded-full hover:bg-white/20"
