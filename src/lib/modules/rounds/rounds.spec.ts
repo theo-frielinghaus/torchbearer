@@ -11,12 +11,14 @@ import {
 	noteEncounterChange,
 	noteTorchChange,
 	removeEffect,
+	resetRounds,
 	rollEncounterCheck,
 	setBaseDangerLevel,
 	setCombatMode,
 	skipEncounterCheck,
 	undo
 } from './rounds';
+import { createInitialSessionState } from '$lib/stores/initial-session';
 
 // The RoundTracker never touches the torch or the encounter, so its logic works
 // on the session without them.
@@ -825,5 +827,59 @@ describe('formatNotes', () => {
 		expect(formatNotes([gmNote(2, 'Trap in the hall\nDC 12 to spot')])).toBe(
 			'## Round 2\n- Trap in the hall\n  DC 12 to spot\n'
 		);
+	});
+});
+
+// "Reset rounds" starts the RoundTracker over, e.g. for the next session or a
+// second dungeon. Torch and encounter are not part of RoundState, so they stay.
+describe('resetRounds', () => {
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	const { torch, encounter, ...initial } = createInitialSessionState();
+
+	const played = (): RoundState => {
+		let s = state({ baseDangerLevel: 'risky' });
+		s = addEffect(s, 'e1', 'Bless', 3);
+		s = addNote(s, 'Entered the crypt');
+		s = repeat(s, 4, nextRound);
+		s = rollEncounterCheck(s, rollsA(1));
+		s = setCombatMode(s, true);
+		return addNote(s, 'Goblins!');
+	};
+
+	it('returns every field to its initial value', () => {
+		expect(resetRounds(played())).toEqual(initial);
+	});
+
+	it('sets the base danger level back to the initial one, also from deadly', () => {
+		const reset = resetRounds(setBaseDangerLevel(played(), 'deadly'));
+		expect(reset.baseDangerLevel).toBe(initial.baseDangerLevel);
+	});
+
+	it('clears the history, so undo cannot bring back the old run', () => {
+		const reset = resetRounds(played());
+		expect(reset.history).toEqual([]);
+		expect(undo(reset)).toEqual(reset);
+	});
+
+	it('clears notes of both kinds and expired effects', () => {
+		const s = repeat(addEffect(played(), 'e2', 'Haste', 1), 1, nextRound);
+		expect(getExpiredEffects(s.effects)).not.toEqual([]);
+		const reset = resetRounds(s);
+		expect(reset.notes).toEqual([]);
+		expect(reset.effects).toEqual([]);
+	});
+
+	it('does not mutate the old state', () => {
+		const before = played();
+		const copy = structuredClone(before);
+		resetRounds(before);
+		expect(before).toEqual(copy);
+	});
+
+	it('returns a fresh state on every call', () => {
+		const a = resetRounds(played());
+		const b = resetRounds(played());
+		expect(a).not.toBe(b);
+		expect(a.notes).not.toBe(b.notes);
 	});
 });
