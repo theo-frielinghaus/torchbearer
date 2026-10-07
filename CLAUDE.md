@@ -312,6 +312,11 @@ the same, but also wipe the torch and the encounter, and is not obvious.
 - `remaining` is decremented on round change.
 - At 0 an effect shows as expired and triggers a banner.
 - Expired effects are removed on the following round change.
+- The RoundTracker lists effects by remaining rounds, soonest first; equal
+  ones keep the order they were added. The session keeps the order added.
+- Only three running effects show until the GM expands the list ("Show n
+  more"), so the notes stay close. Expired effects always show, first, and do
+  not count towards the three. The expanded state is UI state only.
 
 ### Notes
 
