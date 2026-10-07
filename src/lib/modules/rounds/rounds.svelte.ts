@@ -24,6 +24,10 @@ export function undoRound(): void {
 	apply(logic.undo);
 }
 
+export function resetRoundTracker(): void {
+	apply(logic.resetRounds);
+}
+
 export function changeDangerLevel(level: DangerLevel): void {
 	apply((state) => logic.setBaseDangerLevel(state, level));
 }
