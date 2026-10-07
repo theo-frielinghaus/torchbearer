@@ -1,4 +1,4 @@
-import { session } from '$lib/stores/session.svelte';
+import { session, writeTorch } from '$lib/stores/session.svelte';
 import type { TorchStatus } from './torch';
 import {
 	adjust,
@@ -28,7 +28,7 @@ export const torchView = {
 export function startTicking(): () => void {
 	const id = setInterval(() => {
 		const now = Date.now();
-		session.torch = tick(session.torch, now);
+		writeTorch(tick(session.torch, now));
 		clock = now;
 	}, TICK_MS);
 	return () => clearInterval(id);
@@ -36,23 +36,23 @@ export function startTicking(): () => void {
 
 export function startTorch(): void {
 	const now = Date.now();
-	session.torch = start(session.torch, now);
+	writeTorch(start(session.torch, now));
 	clock = now;
 }
 
 export function pauseTorch(): void {
 	const now = Date.now();
-	session.torch = pause(session.torch, now);
+	writeTorch(pause(session.torch, now));
 	clock = now;
 }
 
 export function resetTorch(): void {
-	session.torch = reset(session.torch);
+	writeTorch(reset(session.torch));
 	clock = Date.now();
 }
 
 export function adjustTorch(deltaMs: number): void {
 	const now = Date.now();
-	session.torch = adjust(session.torch, deltaMs, now);
+	writeTorch(adjust(session.torch, deltaMs, now));
 	clock = now;
 }

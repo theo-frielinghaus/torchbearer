@@ -1,4 +1,4 @@
-import { session } from '$lib/stores/session.svelte';
+import { session, writeEncounter } from '$lib/stores/session.svelte';
 import type { EncounterCheck, EncounterTable, RolledEncounter } from '$lib/types';
 import * as logic from './encounter';
 import { deleteTable, saveTable } from './editor';
@@ -135,7 +135,7 @@ export function changeRolledModifier(modifier: number): void {
 export function changeActiveModifier(modifier: number): void {
 	const encounter = $state.snapshot(session.encounter);
 	if (encounter?.status === 'active') {
-		session.encounter = logic.setReactionModifier(encounter, modifier);
+		writeEncounter(logic.setReactionModifier(encounter, modifier));
 	}
 }
 
@@ -145,20 +145,20 @@ export function confirmRolled(): void {
 	const rolled = $state.snapshot(state.rolled);
 	if (!rolled) return;
 	updateTable(table.id, (t) => confirmEncounter(t, rolled.entry.id));
-	session.encounter = logic.startEncounter(rolled, `encounter-${nextEncounterId++}`, table.id);
+	writeEncounter(logic.startEncounter(rolled, `encounter-${nextEncounterId++}`, table.id));
 	state.rolled = null;
 }
 
 export function endActive(): void {
 	const encounter = $state.snapshot(session.encounter);
-	if (encounter) session.encounter = logic.endEncounter(encounter);
+	if (encounter) writeEncounter(logic.endEncounter(encounter));
 }
 
 export function cancelActive(): void {
 	const encounter = $state.snapshot(session.encounter);
 	if (encounter?.status !== 'active') return;
 	saveTables($state.snapshot(state.tables).map((t) => unconfirmEncounter(t, encounter)));
-	session.encounter = logic.cancelEncounter(encounter);
+	writeEncounter(logic.cancelEncounter(encounter));
 }
 
 /** A rolled result belongs to its table, so switching tables discards it. */

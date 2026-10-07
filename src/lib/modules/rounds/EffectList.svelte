@@ -2,7 +2,7 @@
 	import type { Effect } from '$lib/types';
 
 	interface Props {
-		effects: Effect[];
+		effects: readonly Effect[];
 		onadd: (name: string, rounds: number) => void;
 		onremove: (id: string) => void;
 	}
