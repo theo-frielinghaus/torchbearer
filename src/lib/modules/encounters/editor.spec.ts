@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry, table, crypt } from './fixtures';
 import { DEFAULT_TABLES } from './default-tables';
-import { deleteTable, formatRange, parseRange, saveTable } from './editor';
+import { deleteTable, formatRange, parseRange, saveTable, withPlayState } from './editor';
 
 // One text field per entry: "7" is a single value, "6-8" a range. Both are the
 // same data shape, a single value just has min === max.
@@ -138,5 +138,61 @@ describe('deleteTable', () => {
 		const before = structuredClone(tables);
 		deleteTable(tables, 't1');
 		expect(tables).toEqual(before);
+	});
+});
+
+// "Reset used" and "reset counters" apply to the stored table right away. The
+// draft takes over the reset fields and keeps its unsaved edits.
+describe('withPlayState', () => {
+	// The editor's draft entries hold the range as text; anything with an id,
+	// used and timesConfirmed works.
+	const draftEntry = (id: string, used: boolean, timesConfirmed: number) => ({
+		id,
+		range: '1-2',
+		text: `Edited ${id}`,
+		count: '1',
+		oneShot: true,
+		used,
+		timesConfirmed
+	});
+
+	const stored = table([entry('a', 2, 2), entry('b', 3, 5)]);
+
+	it('takes over used and timesConfirmed by entry id', () => {
+		const draft = [draftEntry('a', true, 3), draftEntry('b', true, 1)];
+		expect(withPlayState(draft, stored)).toEqual([
+			draftEntry('a', false, 0),
+			draftEntry('b', false, 0)
+		]);
+	});
+
+	it('keeps every unsaved edit of an entry', () => {
+		const edits = { range: '7-9', text: 'Ghouls', count: '2d4', oneShot: false };
+		const draft = [{ ...draftEntry('a', true, 3), ...edits }];
+		expect(withPlayState(draft, stored)).toEqual([{ ...draftEntry('a', false, 0), ...edits }]);
+	});
+
+	it('keeps an entry that is not saved yet as it is', () => {
+		const draft = [draftEntry('a', true, 3), draftEntry('new', true, 2)];
+		expect(withPlayState(draft, stored)).toEqual([
+			draftEntry('a', false, 0),
+			draftEntry('new', true, 2)
+		]);
+	});
+
+	it('does not bring back an entry removed in the draft', () => {
+		expect(withPlayState([draftEntry('b', true, 1)], stored)).toEqual([draftEntry('b', false, 0)]);
+	});
+
+	it('keeps the order of the draft', () => {
+		const draft = [draftEntry('b', true, 1), draftEntry('a', true, 3)];
+		expect(withPlayState(draft, stored).map((e) => e.id)).toEqual(['b', 'a']);
+	});
+
+	it('does not mutate the draft', () => {
+		const draft = [draftEntry('a', true, 3)];
+		const before = structuredClone(draft);
+		withPlayState(draft, stored);
+		expect(draft).toEqual(before);
 	});
 });

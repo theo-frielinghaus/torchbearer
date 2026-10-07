@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { EncounterCheck } from '$lib/types';
 import { sequence, landOn, counting } from '$lib/dice.fixtures';
 import { entry, table, crypt, gappy, rolled, confirmed } from './fixtures';
+import { confirmEncounter, unconfirmEncounter } from './table';
 import {
 	encounterDistance,
 	reactionAttitude,
@@ -16,7 +18,11 @@ import {
 	rerollAll,
 	startEncounter,
 	endEncounter,
-	cancelEncounter
+	cancelEncounter,
+	setActiveReactionModifier,
+	confirmRolled,
+	cancelActive,
+	isCheckPending
 } from './encounter';
 
 // Shadowdark: d6, 1 close, 2–4 near, 5–6 far.
@@ -399,4 +405,138 @@ describe('cancelEncounter', () => {
 			expect(cancelEncounter(encounter)).toEqual(encounter);
 		}
 	);
+});
+
+// The modifier of a confirmed encounter changes only while it is active: an
+// encounter that is over or cancelled is history.
+describe('setActiveReactionModifier', () => {
+	it('sets the modifier of an active encounter and recomputes the attitude', () => {
+		expect(setActiveReactionModifier(confirmed(), 3)).toEqual(
+			confirmed({ reaction: { roll: 7, modifier: 3, attitude: 'curious' } })
+		);
+	});
+
+	it.each(['over', 'cancelled'] as const)(
+		'changes nothing for an encounter that is %s',
+		(status) => {
+			const encounter = confirmed({ status });
+			expect(setActiveReactionModifier(encounter, 3)).toEqual(encounter);
+		}
+	);
+});
+
+const swamp = { ...table([entry('x', 2, 12)]), id: 't2', name: 'Swamp' };
+// A rolled encounter of the one-shot entry a (2) on table crypt.
+const oneShot = rolled({ roll: 2, entry: crypt.entries[0], count: 1 });
+
+// Confirming changes the table and starts the encounter together, so neither
+// can happen without the other.
+describe('confirmRolled', () => {
+	it('starts an active encounter on the given table', () => {
+		const { encounter } = confirmRolled([crypt, swamp], 't1', rolled(), 'enc-1');
+		expect(encounter).toEqual(confirmed());
+	});
+
+	it('marks the entry on that table and changes no other table', () => {
+		const { tables } = confirmRolled([crypt, swamp], 't1', oneShot, 'enc-1');
+		expect(tables).toEqual([confirmEncounter(crypt, 'a'), swamp]);
+	});
+
+	// Cancelling restores used from the encounter's entry.
+	it('keeps the entry in the encounter as it was when rolled', () => {
+		const { tables, encounter } = confirmRolled([crypt], 't1', oneShot, 'enc-1');
+		expect(tables[0].entries[0].used).toBe(true);
+		expect(encounter.entry).toEqual(crypt.entries[0]);
+	});
+
+	it('does not mutate the tables or the rolled encounter', () => {
+		const tables = [crypt, swamp];
+		const encounter = rolled();
+		const before = structuredClone({ tables, encounter });
+		confirmRolled(tables, 't1', encounter, 'enc-1');
+		expect({ tables, encounter }).toEqual(before);
+	});
+});
+
+// "Cancel encounter": the table goes back to how it was, and the encounter
+// never happened.
+describe('cancelActive', () => {
+	it('takes back the confirmation and cancels the encounter', () => {
+		const encounter = confirmed();
+		const tables = [confirmEncounter(crypt, 'c'), swamp];
+		expect(cancelActive(tables, encounter)).toEqual({
+			tables: [unconfirmEncounter(tables[0], encounter), swamp],
+			encounter: confirmed({ status: 'cancelled' })
+		});
+	});
+
+	it('undoes confirmRolled on the tables', () => {
+		const after = confirmRolled([crypt, swamp], 't1', oneShot, 'enc-1');
+		expect(cancelActive(after.tables, after.encounter).tables).toEqual([crypt, swamp]);
+	});
+
+	// Without this guard an ended encounter would count down a second time.
+	it.each(['over', 'cancelled'] as const)(
+		'changes neither tables nor encounter for an encounter that is %s',
+		(status) => {
+			const encounter = confirmed({ status });
+			const tables = [confirmEncounter(crypt, 'c'), swamp];
+			expect(cancelActive(tables, encounter)).toEqual({ tables, encounter });
+		}
+	);
+
+	it('still cancels when its table was deleted meanwhile', () => {
+		expect(cancelActive([swamp], confirmed())).toEqual({
+			tables: [swamp],
+			encounter: confirmed({ status: 'cancelled' })
+		});
+	});
+
+	it('does not mutate the tables or the encounter', () => {
+		const tables = [confirmEncounter(crypt, 'c'), swamp];
+		const encounter = confirmed();
+		const before = structuredClone({ tables, encounter });
+		cancelActive(tables, encounter);
+		expect({ tables, encounter }).toEqual(before);
+	});
+});
+
+// After the RoundTracker's check rolls an encounter, the GM can roll what it
+// is right from the check. Any roll answers the check; the controller then
+// passes that check as `handled`.
+describe('isCheckPending', () => {
+	const check = (round: number, roll: number): EncounterCheck => ({
+		round,
+		roll,
+		encounter: roll === 1
+	});
+
+	it('is pending for an encounter rolled this round', () => {
+		expect(isCheckPending(check(4, 1), 4, null, null)).toBe(true);
+	});
+
+	it('is not pending without a check', () => {
+		expect(isCheckPending(null, 4, null, null)).toBe(false);
+	});
+
+	it.each([2, 3, 4, 5, 6])('is not pending when the check rolled %i', (roll) => {
+		expect(isCheckPending(check(4, roll), 4, null, null)).toBe(false);
+	});
+
+	// After a round change or an undo the result no longer applies.
+	it.each([3, 5])('is not pending for a check from round %i in round 4', (round) => {
+		expect(isCheckPending(check(round, 1), 4, null, null)).toBe(false);
+	});
+
+	it('is not pending once the check was answered with a roll', () => {
+		expect(isCheckPending(check(4, 1), 4, check(4, 1), null)).toBe(false);
+	});
+
+	it('is pending again for a new check after an older one was answered', () => {
+		expect(isCheckPending(check(5, 1), 5, check(4, 1), null)).toBe(true);
+	});
+
+	it('is not pending while a rolled encounter is shown', () => {
+		expect(isCheckPending(check(4, 1), 4, null, rolled())).toBe(false);
+	});
 });
