@@ -63,6 +63,7 @@ src/
         TableEditor.svelte    the table editor in the settings modal
     components/           components shared by several modules
     danger.ts             effective danger level
+    settings.ts           active modules: parsing, toggling, visible tab
     dice.ts               dice logic
     dice.fixtures.ts      fake random sources for any spec
     labels.ts             display labels shared by modules and components
@@ -108,7 +109,7 @@ While the torch is out, the effective danger level is `'deadly'` (see
 [Danger level](#danger-level)), whether or not the RoundTracker is active.
 
 **RoundTracker** owns: round counter, base danger level, effect list, notes,
-combat mode, undo, and the encounter check roll itself. The check belongs here, not in
+combat mode, undo, reset, and the encounter check roll itself. The check belongs here, not in
 the EncounterGenerator: someone using only the RoundTracker still needs to know
 that a roll is due, and will roll by hand.
 
@@ -194,8 +195,13 @@ The RoundTracker sets the base level. The level that counts (status bar tint,
 encounter check interval) is the effective one, computed by
 `effectiveDanger()` in `lib/danger.ts`:
 
-- Torch out: `'deadly'`, whatever the base level is.
-- Otherwise: the base level.
+- Torch out and TorchTimer on: `'deadly'`, whatever the base level is.
+- Otherwise, RoundTracker on: the base level. With the TorchTimer off nobody
+  can relight the torch, so a torch that is out is ignored until the module is
+  on again.
+- Otherwise: no level (`null`). Only the RoundTracker knows how the GM runs
+  the game; without it the base level means nothing. Darkness is still
+  deadly, whatever the GM would have set.
 
 Lighting a new torch therefore returns to the base level without anyone writing
 it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
@@ -302,6 +308,24 @@ performance concern.
   encounter, from `notes` and from the `history` snapshots, instead of adding
   one. Notes the GM wrote stay.
 
+## Active modules
+
+Each module can be switched on and off in the settings modal. The choice is a
+setting, stored in `localStorage`; the logic lives in `lib/settings.ts`.
+
+- All modules are on by default. A module missing from what is stored, or
+  stored as anything but a boolean, is on. Anything unreadable loads the
+  defaults.
+- At least one module stays on: switching off the last one is refused and its
+  toggle is disabled. Stored settings with no module on load as all on.
+- Switching a module off leaves its session state as it is: only the module
+  itself writes its fields, and it is not there to write them. Readers ignore
+  it while it is off.
+- Switching the TorchTimer off pauses a running torch first, so it does not
+  burn down unseen. Switching it on again shows it paused.
+- When the visible tab's module is switched off, the first module still on
+  (order: torch, rounds, encounters) takes its place.
+
 ## Encounter tables
 
 A single value and a range are the same data shape: a single entry is
@@ -379,7 +403,7 @@ export interface EncounterTable {
 ### Table editor
 
 - The editor lives in the settings modal, opened from the settings button in
-  the status bar. For now the modal holds only the table editor.
+  the status bar, below the module toggles.
 - There can be several tables (e.g. one per dungeon or region). The GM picks
   the active one in the EncounterGenerator; the choice is remembered in
   `localStorage` by id and falls back to the first table if that table is
@@ -406,7 +430,11 @@ export interface EncounterTable {
 ## UI conventions
 
 - Status bar at the top, identical on all widths: timer, combat mode, round,
-  danger level, settings.
+  danger level, settings. Fields of a module that is off are hidden: the timer
+  slot with the TorchTimer, combat mode and round with the RoundTracker.
+  Without an effective danger level (see [Danger level](#danger-level)) the
+  danger level is hidden and the status bar is a neutral grey. Settings
+  always stay.
 - The effective danger level tints the whole status bar. Combat mode is an
   icon and the text "Combat", not a second colored surface: two simultaneous
   color signals become unreadable. The text pulses like "Darkness" (see below).
