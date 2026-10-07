@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ConfirmedEncounter, DangerLevel, Effect, Note, SessionState } from '$lib/types';
 import {
+	EFFECT_LIMIT,
 	ENCOUNTER_CHECK_INTERVAL,
 	addEffect,
 	addNote,
@@ -16,7 +17,8 @@ import {
 	setBaseDangerLevel,
 	setCombatMode,
 	skipEncounterCheck,
-	undo
+	undo,
+	visibleEffects
 } from './rounds';
 import { createInitialSessionState } from '$lib/stores/initial-session';
 
@@ -532,6 +534,94 @@ describe('getExpiredEffects', () => {
 
 	it('is empty when nothing has expired', () => {
 		expect(getExpiredEffects([effect('a', 1)])).toEqual([]);
+	});
+});
+
+// A long effect list would push the notes far down, so the RoundTracker shows
+// only a few running effects until the GM expands the list. Display only: the
+// session keeps the effects in the order they were added.
+describe('visibleEffects', () => {
+	const ids = (effects: Effect[]) => effects.map((e) => e.id);
+
+	it('shows three running effects before collapsing', () => {
+		expect(EFFECT_LIMIT).toBe(3);
+	});
+
+	it('is empty without effects', () => {
+		expect(visibleEffects([], false)).toEqual({ shown: [], hidden: 0 });
+	});
+
+	it('sorts by remaining rounds, soonest first', () => {
+		const effects = [effect('a', 5), effect('b', 1), effect('c', 3)];
+		expect(ids(visibleEffects(effects, false).shown)).toEqual(['b', 'c', 'a']);
+	});
+
+	it('keeps the order added for effects with the same remaining rounds', () => {
+		const effects = [effect('a', 2), effect('b', 1), effect('c', 2), effect('d', 1)];
+		expect(ids(visibleEffects(effects, false).shown)).toEqual(['b', 'd', 'a']);
+	});
+
+	it('shows everything while there are no more running effects than the limit', () => {
+		const effects = [effect('a', 3), effect('b', 1), effect('c', 2)];
+		expect(visibleEffects(effects, false)).toEqual({
+			shown: [effect('b', 1), effect('c', 2), effect('a', 3)],
+			hidden: 0
+		});
+	});
+
+	it('hides the running effects with the most rounds left beyond the limit', () => {
+		const effects = [
+			effect('a', 9),
+			effect('b', 1),
+			effect('c', 4),
+			effect('d', 2),
+			effect('e', 3)
+		];
+		const visible = visibleEffects(effects, false);
+		expect(ids(visible.shown)).toEqual(['b', 'd', 'e']);
+		expect(visible.hidden).toBe(2);
+	});
+
+	// Expired effects need the GM now and are gone on the next round change.
+	it('always shows expired effects first, without counting them towards the limit', () => {
+		const effects = [
+			effect('a', 4),
+			effect('x', 0),
+			effect('b', 1),
+			effect('c', 2),
+			effect('y', 0),
+			effect('d', 3)
+		];
+		const visible = visibleEffects(effects, false);
+		expect(ids(visible.shown)).toEqual(['x', 'y', 'b', 'c', 'd']);
+		expect(visible.hidden).toBe(1);
+	});
+
+	it('shows any number of expired effects', () => {
+		const effects = [0, 0, 0, 0, 0].map((remaining, i) => effect(`x${i}`, remaining));
+		expect(visibleEffects(effects, false)).toEqual({ shown: effects, hidden: 0 });
+	});
+
+	it('shows every effect, sorted, when expanded', () => {
+		const effects = [
+			effect('a', 9),
+			effect('x', 0),
+			effect('b', 1),
+			effect('c', 4),
+			effect('d', 2)
+		];
+		expect(visibleEffects(effects, true)).toEqual({
+			shown: [effect('x', 0), effect('b', 1), effect('d', 2), effect('c', 4), effect('a', 9)],
+			hidden: 0
+		});
+	});
+
+	it('does not reorder the effects it is given', () => {
+		const effects = [effect('a', 5), effect('b', 1), effect('c', 3), effect('d', 2)];
+		const before = structuredClone(effects);
+		visibleEffects(effects, false);
+		visibleEffects(effects, true);
+		expect(effects).toEqual(before);
 	});
 });
 
