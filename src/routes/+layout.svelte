@@ -4,8 +4,12 @@
 	import Banner from '$lib/components/Banner.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import StatusBar from '$lib/components/StatusBar.svelte';
+	import ToggleList from '$lib/components/ToggleList.svelte';
 	import { session } from '$lib/stores/session.svelte';
-	import { torchView } from '$lib/modules/torch/torch.svelte';
+	import { settings, switchModule } from '$lib/stores/settings.svelte';
+	import { canSwitchOff, MODULE_ORDER } from '$lib/settings';
+	import type { ModuleId } from '$lib/types';
+	import { pauseTorch, torchView } from '$lib/modules/torch/torch.svelte';
 	import TableEditor from '$lib/modules/encounters/TableEditor.svelte';
 	import { getExpiredEffects } from '$lib/modules/rounds/rounds';
 	import { effectiveDanger } from '$lib/danger';
@@ -20,6 +24,27 @@
 	}
 
 	let settingsOpen = $state(false);
+
+	const moduleLabels: Record<ModuleId, string> = {
+		torch: 'Torch timer',
+		rounds: 'Round tracker',
+		encounters: 'Encounter generator'
+	};
+
+	const moduleToggles = $derived(
+		MODULE_ORDER.map((id) => ({
+			id,
+			label: moduleLabels[id],
+			on: settings.modules[id],
+			disabled: !canSwitchOff(settings, id)
+		}))
+	);
+
+	function toggleModule(id: ModuleId, on: boolean): void {
+		// A hidden torch would burn down unseen, and nothing ticks while it is off.
+		if (id === 'torch' && !on) pauseTorch();
+		switchModule(id, on);
+	}
 
 	// Banner key → round it was dismissed in, so it comes back on the next round.
 	let dismissed = $state<Record<string, number>>({});
@@ -47,11 +72,11 @@
 
 <div class="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
 	<StatusBar
-		timer={torchView.remaining}
-		round={session.round}
-		dangerLevel={effectiveDanger(session)}
-		combatMode={session.combatMode}
-		darkness={session.torch.burnedOut}
+		timer={settings.modules.torch ? torchView.remaining : null}
+		round={settings.modules.rounds ? session.round : null}
+		dangerLevel={effectiveDanger(session, settings.modules)}
+		combatMode={settings.modules.rounds && session.combatMode}
+		darkness={settings.modules.torch && session.torch.burnedOut}
 		onsettings={() => (settingsOpen = true)}
 	/>
 	{#each banners as banner (banner.key)}
@@ -66,6 +91,14 @@
 </div>
 
 <Modal title="Settings" open={settingsOpen} onclose={() => (settingsOpen = false)}>
-	<!-- Mounted only while open, so the editor starts from the current tables. -->
-	{#if settingsOpen}<TableEditor />{/if}
+	<div class="flex flex-col gap-8">
+		<ToggleList
+			title="Modules"
+			items={moduleToggles}
+			hint="At least one module stays on."
+			onchange={toggleModule}
+		/>
+		<!-- Mounted only while open, so the editor starts from the current tables. -->
+		{#if settingsOpen}<TableEditor />{/if}
+	</div>
 </Modal>

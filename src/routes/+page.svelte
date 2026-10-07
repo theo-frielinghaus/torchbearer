@@ -5,44 +5,70 @@
 	import RoundTracker from '$lib/modules/rounds/RoundTracker.svelte';
 	import EncounterGenerator from '$lib/modules/encounters/EncounterGenerator.svelte';
 	import { session } from '$lib/stores/session.svelte';
+	import { settings } from '$lib/stores/settings.svelte';
 	import { encounterView, rollNewEncounter } from '$lib/modules/encounters/encounters.svelte';
 	import { effectiveDanger } from '$lib/danger';
 	import { isEncounterCheckDue } from '$lib/modules/rounds/rounds';
+	import { activeModules, visibleModule } from '$lib/settings';
 
-	const checkDue = $derived(
-		isEncounterCheckDue(session.roundsSinceCheck, effectiveDanger(session))
-	);
+	const checkDue = $derived.by(() => {
+		const level = effectiveDanger(session, settings.modules);
+		return level !== null && isEncounterCheckDue(session.roundsSinceCheck, level);
+	});
 
-	let active = $state<ModuleId>('torch');
+	let selected = $state<ModuleId>('torch');
+	// The selected tab's module may have been switched off since.
+	const active = $derived(visibleModule(settings, selected));
+	const modules = $derived(activeModules(settings));
 
 	function rollEncounterFromCheck(): void {
 		rollNewEncounter();
-		active = 'encounters';
+		selected = 'encounters';
 	}
 
-	const tabs: { id: ModuleId; label: string; alert?: boolean; badge?: string }[] = $derived([
+	const allTabs: { id: ModuleId; label: string; alert?: boolean; badge?: string }[] = $derived([
 		{ id: 'torch', label: 'Torch', alert: session.torch.burnedOut },
 		{ id: 'rounds', label: 'Rounds', badge: checkDue ? 'encounter check due' : undefined },
 		{ id: 'encounters', label: 'Encounters' }
 	]);
+	const tabs = $derived(allTabs.filter((tab) => settings.modules[tab.id]));
+
+	// Literal class names, so Tailwind finds them.
+	const columns = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'];
+
+	const column = (id: ModuleId): string =>
+		id === active ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col';
 </script>
 
 <main
-	class="flex flex-1 flex-col pb-20 lg:grid lg:grid-cols-3 lg:divide-x lg:divide-stone-300 lg:pb-0"
+	class="flex flex-1 flex-col lg:grid lg:divide-x lg:divide-stone-300 lg:pb-0 {columns[
+		modules.length
+	]} {modules.length > 1 ? 'pb-20' : ''}"
 >
-	<div class={active === 'torch' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
-		<TorchTimer />
-	</div>
-	<div class={active === 'rounds' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
-		<RoundTracker
-			onrollencounter={encounterView.checkPending ? rollEncounterFromCheck : undefined}
-		/>
-	</div>
-	<div class={active === 'encounters' ? 'flex flex-1 flex-col' : 'hidden lg:flex lg:flex-col'}>
-		<EncounterGenerator />
-	</div>
+	{#if settings.modules.torch}
+		<div class={column('torch')}>
+			<TorchTimer />
+		</div>
+	{/if}
+	{#if settings.modules.rounds}
+		<div class={column('rounds')}>
+			<RoundTracker
+				onrollencounter={settings.modules.encounters && encounterView.checkPending
+					? rollEncounterFromCheck
+					: undefined}
+			/>
+		</div>
+	{/if}
+	{#if settings.modules.encounters}
+		<div class={column('encounters')}>
+			<EncounterGenerator />
+		</div>
+	{/if}
 </main>
 
-<div class="fixed inset-x-0 bottom-0 lg:hidden">
-	<TabBar {tabs} {active} onselect={(id) => (active = id)} />
-</div>
+<!-- With one module there is nothing to switch to. -->
+{#if modules.length > 1}
+	<div class="fixed inset-x-0 bottom-0 lg:hidden">
+		<TabBar {tabs} {active} onselect={(id) => (selected = id)} />
+	</div>
+{/if}
