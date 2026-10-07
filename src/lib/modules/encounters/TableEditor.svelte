@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { diceRange, parseDice } from '$lib/dice';
 	import type { EncounterTable } from '$lib/types';
-	import { formatRange, parseRange } from './editor';
+	import { formatRange, parseRange, withPlayState } from './editor';
 	import {
 		createId,
 		encounterView,
@@ -160,14 +160,7 @@
 	/** Takes over the reset fields without touching unsaved edits. */
 	function refreshPlayState(): void {
 		const table = stored(draft.id);
-		if (!table) return;
-		for (const entry of draft.entries) {
-			const current = table.entries.find((e) => e.id === entry.id);
-			if (current) {
-				entry.used = current.used;
-				entry.timesConfirmed = current.timesConfirmed;
-			}
-		}
+		if (table) draft.entries = withPlayState($state.snapshot(draft.entries), table);
 	}
 
 	function label(entryId: string): string {

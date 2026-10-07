@@ -3,7 +3,7 @@ import type { EncounterCheck, EncounterTable, RolledEncounter } from '$lib/types
 import * as logic from './encounter';
 import { deleteTable, saveTable } from './editor';
 import { parseTables, serializeTables } from './storage';
-import { confirmEncounter, findTable, resetCounters, resetUsed, unconfirmEncounter } from './table';
+import { findTable, resetCounters, resetUsed } from './table';
 import type { TableIssue } from './validation';
 
 const STORAGE_KEY = 'torchbearer.encounterTables';
@@ -65,10 +65,6 @@ function updateTable(id: string, change: (table: EncounterTable) => EncounterTab
 	saveTables($state.snapshot(state.tables).map((t) => (t.id === id ? change(t) : t)));
 }
 
-function sameCheck(a: EncounterCheck | null, b: EncounterCheck | null): boolean {
-	return a !== null && b !== null && a.round === b.round && a.roll === b.roll;
-}
-
 export const encounterView = {
 	get table(): EncounterTable {
 		return findTable(state.tables, state.activeTableId);
@@ -84,13 +80,11 @@ export const encounterView = {
 	},
 	/** This round's check rolled an encounter that has not been rolled yet. */
 	get checkPending(): boolean {
-		const check = session.lastEncounterCheck;
-		return (
-			check !== null &&
-			check.encounter &&
-			check.round === session.round &&
-			!sameCheck(check, state.handledCheck) &&
-			state.rolled === null
+		return logic.isCheckPending(
+			session.lastEncounterCheck,
+			session.round,
+			state.handledCheck,
+			state.rolled
 		);
 	}
 };
@@ -134,9 +128,7 @@ export function changeRolledModifier(modifier: number): void {
 
 export function changeActiveModifier(modifier: number): void {
 	const encounter = $state.snapshot(session.encounter);
-	if (encounter?.status === 'active') {
-		writeEncounter(logic.setReactionModifier(encounter, modifier));
-	}
+	if (encounter) writeEncounter(logic.setActiveReactionModifier(encounter, modifier));
 }
 
 /** Replaces an active encounter; the RoundTracker notes the old one as over. */
@@ -144,8 +136,10 @@ export function confirmRolled(): void {
 	const table = activeTable();
 	const rolled = $state.snapshot(state.rolled);
 	if (!rolled) return;
-	updateTable(table.id, (t) => confirmEncounter(t, rolled.entry.id));
-	writeEncounter(logic.startEncounter(rolled, `encounter-${nextEncounterId++}`, table.id));
+	const id = `encounter-${nextEncounterId++}`;
+	const result = logic.confirmRolled($state.snapshot(state.tables), table.id, rolled, id);
+	saveTables(result.tables);
+	writeEncounter(result.encounter);
 	state.rolled = null;
 }
 
@@ -156,9 +150,10 @@ export function endActive(): void {
 
 export function cancelActive(): void {
 	const encounter = $state.snapshot(session.encounter);
-	if (encounter?.status !== 'active') return;
-	saveTables($state.snapshot(state.tables).map((t) => unconfirmEncounter(t, encounter)));
-	writeEncounter(logic.cancelEncounter(encounter));
+	if (!encounter) return;
+	const result = logic.cancelActive($state.snapshot(state.tables), encounter);
+	saveTables(result.tables);
+	writeEncounter(result.encounter);
 }
 
 /** A rolled result belongs to its table, so switching tables discards it. */

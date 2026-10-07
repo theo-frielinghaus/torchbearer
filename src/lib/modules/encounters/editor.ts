@@ -16,6 +16,25 @@ export function formatRange({ min, max }: { min: number; max: number }): string 
 	return min === max ? `${min}` : `${min}-${max}`;
 }
 
+interface PlayState {
+	id: string;
+	used: boolean;
+	timesConfirmed: number;
+}
+
+/** Takes over used and timesConfirmed from the stored table; edits stay. */
+export function withPlayState<T extends PlayState>(
+	entries: readonly T[],
+	table: EncounterTable
+): T[] {
+	return entries.map((entry) => {
+		const current = table.entries.find((e) => e.id === entry.id);
+		return current
+			? { ...entry, used: current.used, timesConfirmed: current.timesConfirmed }
+			: entry;
+	});
+}
+
 export type SaveResult =
 	| { ok: true; tables: EncounterTable[] }
 	| { ok: false; issues: TableIssue[] };

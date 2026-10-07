@@ -4,10 +4,11 @@ import type {
 	Attitude,
 	ConfirmedEncounter,
 	Distance,
+	EncounterCheck,
 	EncounterTable,
 	RolledEncounter
 } from '$lib/types';
-import { rollOnTable } from './table';
+import { confirmEncounter, rollOnTable, unconfirmEncounter } from './table';
 
 const TWO_D6: Dice = { count: 2, sides: 6 };
 
@@ -152,4 +153,57 @@ export function endEncounter(encounter: ConfirmedEncounter): ConfirmedEncounter 
 
 export function cancelEncounter(encounter: ConfirmedEncounter): ConfirmedEncounter {
 	return encounter.status === 'active' ? { ...encounter, status: 'cancelled' } : encounter;
+}
+
+/** An encounter that is over or cancelled is history. */
+export function setActiveReactionModifier(
+	encounter: ConfirmedEncounter,
+	modifier: number
+): ConfirmedEncounter {
+	return encounter.status === 'active' ? setReactionModifier(encounter, modifier) : encounter;
+}
+
+/** Marks the entry on its table and starts the encounter, always together. */
+export function confirmRolled(
+	tables: EncounterTable[],
+	tableId: string,
+	rolled: RolledEncounter,
+	id: string
+): { tables: EncounterTable[]; encounter: ConfirmedEncounter } {
+	return {
+		tables: tables.map((t) => (t.id === tableId ? confirmEncounter(t, rolled.entry.id) : t)),
+		encounter: startEncounter(rolled, id, tableId)
+	};
+}
+
+/** Takes back confirmRolled. Only an active encounter can be cancelled. */
+export function cancelActive(
+	tables: EncounterTable[],
+	encounter: ConfirmedEncounter
+): { tables: EncounterTable[]; encounter: ConfirmedEncounter } {
+	if (encounter.status !== 'active') return { tables, encounter };
+	return {
+		tables: tables.map((t) => unconfirmEncounter(t, encounter)),
+		encounter: cancelEncounter(encounter)
+	};
+}
+
+function sameCheck(a: EncounterCheck, b: EncounterCheck | null): boolean {
+	return b !== null && a.round === b.round && a.roll === b.roll;
+}
+
+/** This round's check rolled an encounter that has not been rolled yet. */
+export function isCheckPending(
+	check: EncounterCheck | null,
+	round: number,
+	handled: EncounterCheck | null,
+	rolled: RolledEncounter | null
+): boolean {
+	return (
+		check !== null &&
+		check.encounter &&
+		check.round === round &&
+		!sameCheck(check, handled) &&
+		rolled === null
+	);
 }
