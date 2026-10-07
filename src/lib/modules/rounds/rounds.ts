@@ -1,9 +1,6 @@
 import { rollDie, type RandomSource } from '$lib/dice';
 import { ACTIVITY_LABELS, ATTITUDE_LABELS, DISTANCE_LABELS } from '$lib/labels';
-import type { ConfirmedEncounter, DangerLevel, Effect, Note, SessionState } from '$lib/types';
-
-/** The session without the torch and the encounter, which the RoundTracker never writes. */
-export type RoundState = Omit<SessionState, 'torch' | 'encounter'>;
+import type { ConfirmedEncounter, DangerLevel, Effect, Note, RoundState } from '$lib/types';
 
 export const ENCOUNTER_CHECK_INTERVAL: Record<DangerLevel, number | null> = {
 	safe: null,
@@ -100,7 +97,7 @@ export function removeEffect(state: RoundState, id: string): RoundState {
 	return { ...state, effects: state.effects.filter((effect) => effect.id !== id) };
 }
 
-export function getExpiredEffects(effects: Effect[]): Effect[] {
+export function getExpiredEffects(effects: readonly Effect[]): Effect[] {
 	return effects.filter((effect) => effect.remaining === 0);
 }
 
@@ -192,7 +189,7 @@ export function noteEncounterChange(
 }
 
 /** Light Markdown: a heading per round with notes, a bullet per note. */
-export function formatNotes(notes: Note[]): string {
+export function formatNotes(notes: readonly Note[]): string {
 	const sections: string[] = [];
 	let currentRound: number | null = null;
 

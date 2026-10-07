@@ -1,19 +1,15 @@
 import { untrack } from 'svelte';
-import { session } from '$lib/stores/session.svelte';
-import type { ConfirmedEncounter, DangerLevel } from '$lib/types';
+import { roundsSnapshot, session, writeRounds } from '$lib/stores/session.svelte';
+import type { ConfirmedEncounter, DangerLevel, RoundState } from '$lib/types';
 import * as logic from './rounds';
 
-/**
- * Runs a transition on the session without its torch and encounter, so the
- * RoundTracker cannot write them, not even with an unchanged value.
- */
-function apply(transition: (state: logic.RoundState) => logic.RoundState): void {
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
-	const { torch, encounter, ...state } = $state.snapshot(session);
+/** Runs a transition on the RoundTracker's fields of the session. */
+function apply(transition: (state: RoundState) => RoundState): void {
+	const state = roundsSnapshot();
 	const next = transition(state);
 	// Transitions return the same object when nothing changes; writing the
 	// snapshot back would still replace every array in the session.
-	if (next !== state) Object.assign(session, next);
+	if (next !== state) writeRounds(next);
 }
 
 // A counter instead of crypto.randomUUID(), which is missing on plain http,

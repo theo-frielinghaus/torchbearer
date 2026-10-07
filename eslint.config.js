@@ -9,6 +9,32 @@ import svelteConfig from './svelte.config.js';
 
 const gitignorePath = fileURLToPath(new URL('./.gitignore', import.meta.url));
 
+// Each part of the session has one writer, which only its owning module may
+// import. A namespace import would reach all of them.
+const sessionWriters = {
+	torch: 'writeTorch',
+	rounds: 'writeRounds',
+	encounters: 'writeEncounter'
+};
+
+function restrictSessionWriters(owner) {
+	const message = 'Only the owning module writes this part of the session.';
+	return [
+		'error',
+		{
+			patterns: [
+				{
+					regex: '(^|/)stores/session\\.svelte(\\.ts)?$',
+					importNames: Object.entries(sessionWriters)
+						.filter(([module]) => module !== owner)
+						.map(([, writer]) => writer),
+					message
+				}
+			]
+		}
+	];
+}
+
 export default ts.config(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -26,6 +52,14 @@ export default ts.config(
 			'no-undef': 'off'
 		}
 	},
+	{
+		files: ['src/**/*.{js,ts,svelte}'],
+		rules: { 'no-restricted-imports': restrictSessionWriters(null) }
+	},
+	...Object.keys(sessionWriters).map((owner) => ({
+		files: [`src/lib/modules/${owner}/**/*.{js,ts,svelte}`],
+		rules: { 'no-restricted-imports': restrictSessionWriters(owner) }
+	})),
 	{
 		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
 		languageOptions: {

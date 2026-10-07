@@ -60,6 +60,9 @@ export interface SessionState {
 	history: Omit<SessionState, 'history' | 'torch' | 'encounter'>[]; // snapshots for undo
 }
 
+/** The session without the torch and the encounter, which the RoundTracker never writes. */
+export type RoundState = Omit<SessionState, 'torch' | 'encounter'>;
+
 export interface EncounterEntry {
 	id: string;
 	min: number;
