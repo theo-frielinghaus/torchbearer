@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Effect } from '$lib/types';
+	import { visibleEffects } from './rounds';
 
 	interface Props {
 		effects: readonly Effect[];
@@ -8,6 +9,11 @@
 	}
 
 	let { effects, onadd, onremove }: Props = $props();
+
+	let expanded = $state(false);
+	const visible = $derived(visibleEffects(effects, expanded));
+	// Counted collapsed, so "Show less" goes away once nothing would be hidden.
+	const more = $derived(visibleEffects(effects, false).hidden);
 
 	let name = $state('');
 	let rounds = $state(1);
@@ -25,7 +31,7 @@
 
 	{#if effects.length > 0}
 		<ul class="flex flex-col gap-2">
-			{#each effects as effect (effect.id)}
+			{#each visible.shown as effect (effect.id)}
 				<li
 					class="flex items-center gap-3 rounded-xl border-2 py-1 pr-1 pl-4 {effect.remaining === 0
 						? 'border-red-700 text-red-800'
@@ -52,6 +58,16 @@
 				</li>
 			{/each}
 		</ul>
+		{#if more > 0}
+			<button
+				type="button"
+				class="min-h-12 rounded-xl border-2 border-stone-300 px-4 text-lg font-semibold active:bg-stone-200"
+				aria-expanded={expanded}
+				onclick={() => (expanded = !expanded)}
+			>
+				{expanded ? 'Show less' : `Show ${more} more`}
+			</button>
+		{/if}
 	{/if}
 
 	<form class="flex gap-2" onsubmit={submit}>

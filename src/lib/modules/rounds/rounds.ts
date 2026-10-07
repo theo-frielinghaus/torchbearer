@@ -113,6 +113,25 @@ export function getExpiredEffects(effects: readonly Effect[]): Effect[] {
 	return effects.filter((effect) => effect.remaining === 0);
 }
 
+/** Running effects shown before the list collapses. */
+export const EFFECT_LIMIT = 3;
+
+/** Soonest first; expired effects always show and do not count towards the limit. */
+export function visibleEffects(
+	effects: readonly Effect[],
+	expanded: boolean
+): { shown: Effect[]; hidden: number } {
+	// toSorted is stable, so equal effects keep the order they were added.
+	const sorted = effects.toSorted((a, b) => a.remaining - b.remaining);
+	const expired = sorted.filter((effect) => effect.remaining === 0);
+	const running = sorted.filter((effect) => effect.remaining > 0);
+	if (expanded || running.length <= EFFECT_LIMIT) return { shown: sorted, hidden: 0 };
+	return {
+		shown: [...expired, ...running.slice(0, EFFECT_LIMIT)],
+		hidden: running.length - EFFECT_LIMIT
+	};
+}
+
 export function addNote(state: RoundState, text: string): RoundState {
 	const trimmed = text.trim();
 	if (trimmed === '') return state;
