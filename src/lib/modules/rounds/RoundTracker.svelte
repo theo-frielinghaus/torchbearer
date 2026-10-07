@@ -15,6 +15,7 @@
 		rollCheck,
 		skipCheck,
 		startEffect,
+		resetRoundTracker,
 		undoRound,
 		writeNote
 	} from './rounds.svelte';
@@ -66,6 +67,19 @@
 		}
 		return groups.reverse();
 	});
+
+	// Undo cannot bring a reset back, so it takes a second tap.
+	let resetArmed = $state(false);
+
+	function tapReset(): void {
+		if (!resetArmed) {
+			resetArmed = true;
+			setTimeout(() => (resetArmed = false), 3000);
+			return;
+		}
+		resetArmed = false;
+		resetRoundTracker();
+	}
 
 	let noteText = $state('');
 	let copyResult = $state<'copied' | 'failed' | null>(null);
@@ -231,5 +245,18 @@
 				Download .txt
 			</button>
 		</div>
+	</div>
+
+	<div class="mt-6 flex flex-col gap-2 border-t-2 border-stone-300 pt-6">
+		<p class="text-stone-600">
+			Starts over at round 1 and clears notes and effects. Export the notes first.
+		</p>
+		<button
+			type="button"
+			class="{button} self-start {resetArmed ? 'border-red-800 text-red-800' : ''}"
+			onclick={tapReset}
+		>
+			{resetArmed ? 'Tap again to reset' : 'Reset rounds'}
+		</button>
 	</div>
 </section>

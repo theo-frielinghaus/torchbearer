@@ -1,5 +1,6 @@
 import { rollDie, type RandomSource } from '$lib/dice';
 import { ACTIVITY_LABELS, ATTITUDE_LABELS, DISTANCE_LABELS } from '$lib/labels';
+import { createInitialSessionState } from '$lib/stores/initial-session';
 import type { ConfirmedEncounter, DangerLevel, Effect, Note, RoundState } from '$lib/types';
 
 export const ENCOUNTER_CHECK_INTERVAL: Record<DangerLevel, number | null> = {
@@ -80,6 +81,17 @@ export function rollEncounterCheck(state: RoundState, random: RandomSource): Rou
 
 export function skipEncounterCheck(state: RoundState): RoundState {
 	return { ...state, roundsSinceCheck: 0 };
+}
+
+/**
+ * Starts the RoundTracker over. Takes the state like every transition, but
+ * nothing of it survives, not even the undo history.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function resetRounds(state: RoundState): RoundState {
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	const { torch, encounter, ...initial } = createInitialSessionState();
+	return initial;
 }
 
 export function addEffect(state: RoundState, id: string, name: string, rounds: number): RoundState {
