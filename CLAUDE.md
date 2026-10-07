@@ -281,6 +281,21 @@ performance concern.
   confirming also changes the tables in `localStorage`, which undo cannot
   restore.
 
+### Reset
+
+"Reset rounds" starts the RoundTracker over, e.g. for the next session with
+the tab still open or a second dungeon in one long session. A reload would do
+the same, but also wipe the torch and the encounter, and is not obvious.
+
+- Every RoundTracker field returns to its initial value, including the base
+  danger level, `lastEncounterCheck` and `history`. Notes go too: they are
+  tied to round numbers, so keeping them would mix two runs in the export.
+- Torch and encounter stay. The torch has "New torch", the encounter end and
+  cancel.
+- Undo cannot bring it back, so it needs a second tap within a few seconds.
+- The button sits next to the notes export, so exporting first is at hand.
+  It is small and plain, well apart from "Next round".
+
 ### Effects
 
 - `remaining` is decremented on round change.
