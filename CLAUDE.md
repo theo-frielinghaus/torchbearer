@@ -123,6 +123,17 @@ Write access rule: every field in the session store has exactly one module that
 may set it. All others only read. Exceptions must be documented in the store.
 There are currently none.
 
+The rule is enforced, not only written down:
+
+- `session` is exported deeply read-only, so a write anywhere fails
+  `npm run check`.
+- Each owner gets one writer in `stores/session.svelte.ts`: `writeTorch`,
+  `writeRounds` (all fields except `torch` and `encounter`) and
+  `writeEncounter`.
+- ESLint (`no-restricted-imports`) lets only the owning module's folder import
+  its writer, and nobody import the store as a namespace.
+- `stores/session.spec.ts` checks both.
+
 ## Session store
 
 ```ts
