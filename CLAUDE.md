@@ -465,15 +465,20 @@ A format change that old data cannot be read in is a breaking change (see the
 README).
 
 - Settings are stored as `{ version: 1, modules }`, encounter tables as
-  `{ version: 1, tables }`. Each has its own version, they change
-  independently.
-- The active table id is a plain string and has no version: anything that is
-  not a stored table falls back anyway.
-- Data from before 1.0 has no version (settings `{ modules }`, tables a bare
-  list) and reads as version 1, so updating to 1.0 loses nothing.
-- An unknown version is unreadable and loads the defaults, like any other
-  unreadable data.
-- Writing always writes the current version.
+  `{ version: 1, tables }`. `version` is the format version of that data.
+  Each has its own, they change independently.
+- The format version is not the app version. It is an integer that only goes
+  up when the stored shape changes in a way the previous code cannot read. A
+  field that can be left out with a default needs no new format version, and
+  a release that changes no stored shape keeps it, even a major one.
+- The active table id is a plain string and has no format version: anything
+  that is not a stored table falls back anyway.
+- Data from before 1.0 has no format version (settings `{ modules }`, tables
+  a bare list) and reads as format version 1, so updating to 1.0 loses
+  nothing.
+- An unknown format version is unreadable and loads the defaults, like any
+  other unreadable data.
+- Writing always writes the current format version.
 
 ## UI conventions
 
