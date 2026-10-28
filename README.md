@@ -1,29 +1,59 @@
-# torchbearer
+# TorchBearer
 
-Small, light-weight PWA that helps you run your Shadowdark games.
+A small web app for game masters running a live [Shadowdark](https://www.thearcanelibrary.com/pages/shadowdark) session at the table. Built for a phone held in one hand.
 
-This application is done with agentic coding (Claude Code) in TDD.
-If new requirements/feats should be added the Claude.MD needs to be updated first.
-For new features Claude is setup to add tests first. The tests are the req. specs.
-After reviewing and commiting the tests, the implementation follows.
+TorchBearer is not a campaign manager: session data lives only in the open tab and is gone after a reload. Only settings and encounter tables are kept in the browser.
 
-## Semantic Versioning:
+## Features
 
--- use according tags for PRs.
+Three modules. Each can be switched off in the settings and works without the others.
+
+- **Torch timer**: real-time countdown for the light source, 60 minutes or 30 minutes (blitz), with pause and corrections. When the torch goes out, it is dark and the danger level is deadly.
+- **Round tracker**: rounds, danger level, combat mode, effects that count down, notes, undo, and the encounter check (d6 every few rounds, depending on the danger level). Notes export to the clipboard or a `.txt` file.
+- **Encounter generator**: rolls on your own encounter tables (any dice) together with group size, distance, reaction and activity. One-shot entries are struck through once they happen. Tables are edited in the settings.
+
+## Development
+
+Requires Node.js 20.19 or later (CI uses 24).
+
+```sh
+npm install
+npm run dev      # dev server
+npm run check    # type check
+npm run lint     # prettier and eslint
+npm test         # unit tests (vitest)
+npm run build    # static site in build/
+```
+
+## Deployment
+
+`npm run build` writes a static single-page app to `build/`. Any static file host works; requests for unknown paths must fall back to `index.html`. There is no backend.
+
+## How this project is built
+
+TorchBearer is built with agentic coding (Claude Code), test-first. [CLAUDE.md](CLAUDE.md) is the specification: new requirements go there first. For new logic, Claude writes the tests first; once they are reviewed and committed, the implementation follows.
+
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/). Every pull request needs exactly one of the labels `major`, `minor` or `patch`; merging it bumps the version, tags it and creates a GitHub release.
 
 ### major
 
 The PR includes breaking changes:
 
-- Changes to settings that might remove user local storage silently or corrupt it
-- Changes to import/export formats so users have to adapt
-- Changes to business rules that affect user interactions e.g. Game Master have adapt their playstyle.
-- Further technical changes that might force user to update or change something (e.g. unsupported Browser Version)
+- Changes to stored settings or encounter tables that drop or corrupt what users have stored in their browser
+- Changes to import or export formats that users have to adapt to
+- Changes to rules that change how game masters play, e.g. they have to adapt their playstyle
+- Other technical changes that force users to change something (e.g. dropping support for a browser version)
 
 ### minor
 
-The PR includes new features that are non-breaking.
+The PR adds features without breaking anything.
 
 ### patch
 
-The PR includes bugfixes, chores, styling or general non-breaking technical changes that are invisible for user.
+The PR contains bug fixes, chores, styling or technical changes users do not notice.
+
+## License
+
+[GNU Affero General Public License v3.0](LICENSE)
