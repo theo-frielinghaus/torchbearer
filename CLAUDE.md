@@ -458,6 +458,23 @@ export interface EncounterTable {
   trivial. The exception is deleting the last table, which leaves the default
   table.
 
+## Stored formats
+
+What is in `localStorage` outlives an app update, so its format is versioned.
+A format change that old data cannot be read in is a breaking change (see the
+README).
+
+- Settings are stored as `{ version: 1, modules }`, encounter tables as
+  `{ version: 1, tables }`. Each has its own version, they change
+  independently.
+- The active table id is a plain string and has no version: anything that is
+  not a stored table falls back anyway.
+- Data from before 1.0 has no version (settings `{ modules }`, tables a bare
+  list) and reads as version 1, so updating to 1.0 loses nothing.
+- An unknown version is unreadable and loads the defaults, like any other
+  unreadable data.
+- Writing always writes the current version.
+
 ## UI conventions
 
 - Status bar at the top, identical on all widths: timer, combat mode, round,
