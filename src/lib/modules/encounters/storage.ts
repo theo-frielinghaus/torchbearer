@@ -30,8 +30,19 @@ function isTable(value: unknown): value is EncounterTable {
 	);
 }
 
+const FORMAT_VERSION = 1;
+
 export function serializeTables(tables: EncounterTable[]): string {
-	return JSON.stringify(tables);
+	return JSON.stringify({ version: FORMAT_VERSION, tables });
+}
+
+// Tables stored before 1.0 are a bare list and read as version 1.
+function storedList(parsed: unknown): unknown[] {
+	if (Array.isArray(parsed)) return parsed;
+	if (isRecord(parsed) && parsed.version === FORMAT_VERSION && Array.isArray(parsed.tables)) {
+		return parsed.tables;
+	}
+	return [];
 }
 
 /**
@@ -46,7 +57,7 @@ export function parseTables(raw: string | null): EncounterTable[] {
 	} catch {
 		return structuredClone(DEFAULT_TABLES);
 	}
-	const tables = Array.isArray(parsed) ? parsed.filter(isTable) : [];
+	const tables = storedList(parsed).filter(isTable);
 	// There is always at least one table.
 	return tables.length > 0 ? tables : structuredClone(DEFAULT_TABLES);
 }
