@@ -14,8 +14,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const FORMAT_VERSION = 1;
+
 export function serializeSettings(settings: Settings): string {
-	return JSON.stringify(settings);
+	return JSON.stringify({ version: FORMAT_VERSION, ...settings });
 }
 
 /** Anything unreadable is on, and at least one module always is. */
@@ -26,7 +28,14 @@ export function parseSettings(raw: string | null): Settings {
 	} catch {
 		// Falls through to the defaults.
 	}
-	if (!isRecord(parsed) || !isRecord(parsed.modules)) return structuredClone(DEFAULT_SETTINGS);
+	// Settings stored before 1.0 have no version and read as version 1.
+	if (
+		!isRecord(parsed) ||
+		('version' in parsed && parsed.version !== FORMAT_VERSION) ||
+		!isRecord(parsed.modules)
+	) {
+		return structuredClone(DEFAULT_SETTINGS);
+	}
 	const stored = parsed.modules;
 	const modules = { ...DEFAULT_SETTINGS.modules };
 	for (const id of MODULE_ORDER) {
