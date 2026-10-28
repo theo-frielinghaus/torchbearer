@@ -63,6 +63,20 @@ describe('serializeSettings / parseSettings', () => {
 		expect(parseSettings(raw)).toEqual(torchOnly);
 	});
 
+	it('writes format version 1', () => {
+		expect(JSON.parse(serializeSettings(torchOnly))).toEqual({ version: 1, ...torchOnly });
+	});
+
+	// Settings stored before 1.0 have no format version.
+	it('reads settings without a format version as format version 1', () => {
+		expect(parseSettings(JSON.stringify(torchOnly))).toEqual(torchOnly);
+	});
+
+	it.each([0, 2, '1', null])('returns the defaults for format version %j', (version) => {
+		const raw = JSON.stringify({ version, ...torchOnly });
+		expect(parseSettings(raw)).toEqual(DEFAULT_SETTINGS);
+	});
+
 	// At least one module stays on, also when the stored data says otherwise.
 	it('turns every module on when none is stored as on', () => {
 		expect(parseSettings(serializeSettings(settings(false, false, false)))).toEqual(allOn);

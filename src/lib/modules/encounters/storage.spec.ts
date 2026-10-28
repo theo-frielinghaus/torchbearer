@@ -59,6 +59,32 @@ describe('serializeTables / parseTables', () => {
 		expect(parseTables(JSON.stringify([broken, { id: 't2' }]))).toEqual(DEFAULT_TABLES);
 	});
 
+	it('writes format version 1', () => {
+		expect(JSON.parse(serializeTables([crypt]))).toEqual({ version: 1, tables: [crypt] });
+	});
+
+	// Tables stored before 1.0 are a bare list without a format version.
+	it('reads a list without a format version as format version 1', () => {
+		expect(parseTables(JSON.stringify([crypt, swamp]))).toEqual([crypt, swamp]);
+	});
+
+	it.each([0, 2, '1', null])('returns the default tables for format version %j', (version) => {
+		const raw = JSON.stringify({ version, tables: [crypt] });
+		expect(parseTables(raw)).toEqual(DEFAULT_TABLES);
+	});
+
+	it.each(['{"version":1}', '{"version":1,"tables":null}', '{"version":1,"tables":{}}'])(
+		'returns the default tables for %j',
+		(raw) => {
+			expect(parseTables(raw)).toEqual(DEFAULT_TABLES);
+		}
+	);
+
+	it('drops a malformed table in a versioned list and keeps the others', () => {
+		const raw = JSON.stringify({ version: 1, tables: [crypt, { id: 't2', name: 'Broken' }] });
+		expect(parseTables(raw)).toEqual([crypt]);
+	});
+
 	// Saved tables passed validation; parsing only checks the shape.
 	it('keeps a well-formed table even if it has gaps', () => {
 		expect(parseTables(JSON.stringify([gappy]))).toEqual([gappy]);
