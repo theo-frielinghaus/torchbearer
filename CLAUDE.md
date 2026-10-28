@@ -460,8 +460,10 @@ export interface EncounterTable {
 
 ## UI conventions
 
-- Status bar at the top, identical on all widths: timer, combat mode, round,
-  danger level, settings. Fields of a module that is off are hidden: the timer
+- Status bar at the top, the same fields on all widths: timer, combat mode,
+  round, danger level, settings. On mobile, combat mode and darkness show
+  only their icon, to keep the bar from crowding; the text stays for screen
+  readers. Fields of a module that is off are hidden: the timer
   slot with the TorchTimer, combat mode and round with the RoundTracker.
   Without an effective danger level (see [Danger level](#danger-level)) the
   danger level is hidden and the status bar is a neutral grey. Settings
