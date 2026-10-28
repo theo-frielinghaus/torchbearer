@@ -100,5 +100,6 @@
 		/>
 		<!-- Mounted only while open, so the editor starts from the current tables. -->
 		{#if settingsOpen}<TableEditor />{/if}
+		<p class="text-center text-sm text-stone-600">TorchBearer · v{__APP_VERSION__}</p>
 	</div>
 </Modal>
