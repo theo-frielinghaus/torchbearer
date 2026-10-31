@@ -12,6 +12,17 @@ Three modules. Each can be switched off in the settings and works without the ot
 - **Round tracker**: rounds, danger level, combat mode, effects that count down, notes, undo, and the encounter check (d6 every few rounds, depending on the danger level). Notes export to the clipboard or a `.txt` file.
 - **Encounter generator**: rolls on your own encounter tables (any dice) together with group size, distance, reaction and activity. One-shot entries are struck through once they happen. Tables are edited in the settings.
 
+## Install it, especially on iPhone
+
+TorchBearer can be installed as an app. Once you have opened it one time, it starts with no network, which helps in a cellar with no signal. A running session is still lost on a reload or when the browser closes the tab, installed or not.
+
+- **iPhone and iPad:** open it in Safari, tap Share, then Add to Home Screen.
+- **Android:** open it in Chrome, open the menu, then tap Add to Home screen or Install app.
+
+**Without installing, your tables can be deleted.** Safari (iPhone, iPad and Mac) deletes everything TorchBearer stores after 7 days of Safari use without you opening the app: your encounter tables, struck-through entries, "met" counters, settings and the offline copy of the app. These are days you use Safari, not calendar days, so it may take longer, but it happens without warning and can't be undone. There is no backup or export.
+
+Apps added to the Home Screen count only the days you actually use them, and Apple does not expect their data to be deleted. An installed app may also have separate storage from Safari, so install first and build your tables afterwards.
+
 ## Development
 
 Requires Node.js 20.19 or later (CI uses 24).
@@ -27,7 +38,7 @@ npm run build    # static site in build/
 
 ## Deployment
 
-`npm run build` writes a static single-page app to `build/`. Any static file host works; requests for unknown paths must fall back to `index.html`. There is no backend.
+`npm run build` writes a static single-page app to `build/`. Any static file host works; requests for unknown paths must fall back to `index.html`. It must be served over HTTPS, or the app cannot work offline. There is no backend.
 
 ## How this project is built
 

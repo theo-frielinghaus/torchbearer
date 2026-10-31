@@ -16,6 +16,11 @@
 
 	let { children } = $props();
 
+	// Only when installed: in a browser tab some browsers would prompt for it.
+	if (window.matchMedia('(display-mode: standalone)').matches) {
+		void navigator.storage?.persist();
+	}
+
 	interface BannerItem {
 		key: string;
 		title: string;
