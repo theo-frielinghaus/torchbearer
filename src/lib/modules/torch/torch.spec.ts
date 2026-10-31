@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TorchState } from '$lib/types';
+import { createInitialSessionState } from '$lib/stores/initial-session';
+import type { RolledLightMishap, TorchState } from '$lib/types';
 import {
 	TORCH_DURATION_MS,
 	adjust,
@@ -7,7 +8,9 @@ import {
 	getRemainingMs,
 	getStatus,
 	pause,
+	putOut,
 	reset,
+	setHolder,
 	setMode,
 	start,
 	tick
@@ -22,19 +25,25 @@ const idle = (mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt: null,
 	pausedRemainingMs: null,
-	burnedOut: false
+	burnedOut: false,
+	holder: '',
+	lastMishap: null
 });
 const running = (endsAt: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt,
 	pausedRemainingMs: null,
-	burnedOut: false
+	burnedOut: false,
+	holder: '',
+	lastMishap: null
 });
 const paused = (remaining: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
 	mode,
 	endsAt: null,
 	pausedRemainingMs: remaining,
-	burnedOut: false
+	burnedOut: false,
+	holder: '',
+	lastMishap: null
 });
 // Expired is a running torch whose endsAt has passed, with `burnedOut` set as the
 // tick leaves it. This one ran out a minute before T0, so pass T0 as `now`.
@@ -281,6 +290,159 @@ describe('tick', () => {
 	it('never clears burnedOut, e.g. after reset to a new, unlit torch', () => {
 		const torch = { ...idle(), burnedOut: true };
 		expect(tick(torch, T0)).toEqual(torch);
+	});
+});
+
+describe('initial torch', () => {
+	it('is idle, with no holder and no light mishap', () => {
+		expect(createInitialSessionState().torch).toEqual(idle());
+	});
+});
+
+// The GM's call after a light mishap. Dark but paused, so the torch can burn on
+// from where it stood, or be replaced by a new one.
+describe('putOut', () => {
+	const dark = (remaining: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
+		...paused(remaining, mode),
+		burnedOut: true
+	});
+
+	it('from running: goes dark, keeping the remaining time', () => {
+		expect(putOut(running(T0 + 10 * MIN), T0 + 4 * MIN)).toEqual(dark(6 * MIN));
+	});
+
+	it('from paused: goes dark, keeping the remaining time', () => {
+		expect(putOut(paused(6 * MIN), T0)).toEqual(dark(6 * MIN));
+	});
+
+	it('keeps the mode', () => {
+		expect(putOut(paused(6 * MIN, 'blitz'), T0)).toEqual(dark(6 * MIN, 'blitz'));
+	});
+
+	it('keeps the holder', () => {
+		expect(putOut({ ...paused(6 * MIN), holder: 'Mira' }, T0).holder).toBe('Mira');
+	});
+
+	it('does nothing when idle', () => {
+		expect(putOut(idle(), T0)).toEqual(idle());
+	});
+
+	it('does nothing when expired, including exactly at endsAt', () => {
+		expect(putOut(running(T0), T0)).toEqual(running(T0));
+		expect(putOut(expired(), T0)).toEqual(expired());
+	});
+
+	it('does nothing when already dark', () => {
+		const torch = dark(6 * MIN);
+		expect(putOut(torch, T0)).toEqual(torch);
+	});
+
+	it('stays dark on later ticks and does not burn down', () => {
+		const torch = dark(6 * MIN);
+		expect(tick(torch, T0 + 120 * MIN)).toEqual(torch);
+		expect(getRemainingMs(torch, T0 + 120 * MIN)).toBe(6 * MIN);
+	});
+
+	it('can be relit, ending the darkness and burning on with the remaining time', () => {
+		expect(start(dark(6 * MIN), T0)).toEqual(running(T0 + 6 * MIN));
+	});
+
+	it('can be replaced: stays dark after reset, until the new torch is lit at full duration', () => {
+		const replaced = reset(dark(6 * MIN));
+		expect(replaced).toEqual({ ...idle(), burnedOut: true });
+		expect(start(replaced, T0)).toEqual(running(T0 + 60 * MIN));
+	});
+
+	it('can still be adjusted, staying dark', () => {
+		expect(adjust(dark(6 * MIN), MIN, T0)).toEqual(dark(7 * MIN));
+		expect(adjust(dark(6 * MIN), -10 * MIN, T0)).toEqual(dark(0));
+	});
+});
+
+// Written when the field loses focus, so the session never sees half a name.
+describe('setHolder', () => {
+	it('sets the holder', () => {
+		expect(setHolder(idle(), 'Mira')).toEqual({ ...idle(), holder: 'Mira' });
+	});
+
+	it('trims the name', () => {
+		expect(setHolder(idle(), '  Mira  ').holder).toBe('Mira');
+	});
+
+	it('replaces the previous holder', () => {
+		expect(setHolder({ ...idle(), holder: 'Mira' }, 'Tobin').holder).toBe('Tobin');
+	});
+
+	it.each([
+		['empty', ''],
+		['blank', '   ']
+	])('clears the holder with %s text', (_, name) => {
+		expect(setHolder({ ...idle(), holder: 'Mira' }, name).holder).toBe('');
+	});
+
+	it('returns the same object when the name does not change, also after trimming', () => {
+		const torch = { ...idle(), holder: 'Mira' };
+		expect(setHolder(torch, 'Mira')).toBe(torch);
+		expect(setHolder(torch, ' Mira ')).toBe(torch);
+	});
+
+	it.each([
+		['idle', idle()],
+		['running', running(T0 + 10 * MIN)],
+		['paused', paused(10 * MIN)],
+		['expired', expired()]
+	])('works while %s, changing nothing else', (_, torch) => {
+		expect(setHolder(torch, 'Mira')).toEqual({ ...torch, holder: 'Mira' });
+	});
+});
+
+describe('holder', () => {
+	it('survives reset, because the same person usually lights the next torch', () => {
+		expect(reset({ ...expired(), holder: 'Mira' }).holder).toBe('Mira');
+	});
+
+	it('survives lighting, pausing, adjusting and expiring', () => {
+		const lit = start({ ...idle(), holder: 'Mira' }, T0);
+		expect(lit.holder).toBe('Mira');
+		expect(pause(lit, T0).holder).toBe('Mira');
+		expect(adjust(lit, MIN, T0).holder).toBe('Mira');
+		expect(tick(lit, T0 + 120 * MIN).holder).toBe('Mira');
+	});
+});
+
+// The result of a light mishap stays until the next roll, a reset or the torch
+// going out.
+describe('lastMishap', () => {
+	const mishap: RolledLightMishap = {
+		id: 'm1',
+		roll: 4,
+		logText: 'Light mishap: Water',
+		holder: 'Mira'
+	};
+
+	it('is cleared by reset', () => {
+		expect(reset({ ...running(T0 + 10 * MIN), lastMishap: mishap }).lastMishap).toBeNull();
+	});
+
+	it('is cleared when the torch expires', () => {
+		expect(tick({ ...running(T0), lastMishap: mishap }, T0).lastMishap).toBeNull();
+	});
+
+	it('is cleared when the torch is put out', () => {
+		expect(putOut({ ...running(T0 + 10 * MIN), lastMishap: mishap }, T0).lastMishap).toBeNull();
+	});
+
+	it('stays while the torch burns on', () => {
+		const torch = { ...running(T0 + 10 * MIN), lastMishap: mishap };
+		expect(tick(torch, T0)).toBe(torch);
+	});
+
+	it('stays when pausing, resuming and adjusting', () => {
+		const torch = { ...running(T0 + 10 * MIN), lastMishap: mishap };
+		const pausedTorch = pause(torch, T0);
+		expect(pausedTorch.lastMishap).toEqual(mishap);
+		expect(start(pausedTorch, T0).lastMishap).toEqual(mishap);
+		expect(adjust(torch, MIN, T0).lastMishap).toEqual(mishap);
 	});
 });
 

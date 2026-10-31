@@ -6,7 +6,9 @@ const torch = (burnedOut: boolean): TorchState => ({
 	mode: 'standard',
 	endsAt: null,
 	pausedRemainingMs: null,
-	burnedOut
+	burnedOut,
+	holder: '',
+	lastMishap: null
 });
 
 const levels: DangerLevel[] = ['safe', 'unsafe', 'risky', 'deadly'];
