@@ -14,7 +14,7 @@ export function createInitialSessionState(): SessionState {
 			endsAt: null,
 			pausedRemainingMs: null,
 			burnedOut: false,
-			holder: '',
+			bearer: '',
 			lastMishap: null
 		},
 		encounter: null,

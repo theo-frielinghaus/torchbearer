@@ -11,7 +11,7 @@ const torch = (overrides: Partial<TorchState> = {}): TorchState => ({
 	endsAt: T0 + 10 * MIN,
 	pausedRemainingMs: null,
 	burnedOut: false,
-	holder: '',
+	bearer: '',
 	lastMishap: null,
 	...overrides
 });
@@ -62,7 +62,7 @@ describe('rollLightMishap', () => {
 				id: 'm1',
 				roll: face,
 				logText: mishap.logText,
-				holder: ''
+				bearer: ''
 			});
 		}
 	);
@@ -72,9 +72,9 @@ describe('rollLightMishap', () => {
 		expect(rollLightMishap(torch(), 'm1', fixed(0.999_999), T0).lastMishap?.roll).toBe(6);
 	});
 
-	it('stores the holder at the time of the roll', () => {
-		const rolled = rollLightMishap(torch({ holder: 'Mira' }), 'm1', onFace(4), T0);
-		expect(rolled.lastMishap?.holder).toBe('Mira');
+	it('stores the bearer at the time of the roll', () => {
+		const rolled = rollLightMishap(torch({ bearer: 'Mira' }), 'm1', onFace(4), T0);
+		expect(rolled.lastMishap?.bearer).toBe('Mira');
 	});
 
 	it('can be rolled while paused', () => {
@@ -89,7 +89,7 @@ describe('rollLightMishap', () => {
 	});
 
 	it('changes nothing but lastMishap, so the torch keeps burning', () => {
-		const before = torch({ mode: 'blitz', holder: 'Mira' });
+		const before = torch({ mode: 'blitz', bearer: 'Mira' });
 		const rolled = rollLightMishap(before, 'm1', onFace(6), T0);
 		const mishap = rolled.lastMishap as RolledLightMishap;
 		expect(rolled).toEqual({ ...before, lastMishap: mishap });

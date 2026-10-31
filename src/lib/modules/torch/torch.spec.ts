@@ -10,7 +10,7 @@ import {
 	pause,
 	putOut,
 	reset,
-	setHolder,
+	setBearer,
 	setMode,
 	start,
 	tick
@@ -26,7 +26,7 @@ const idle = (mode: TorchState['mode'] = 'standard'): TorchState => ({
 	endsAt: null,
 	pausedRemainingMs: null,
 	burnedOut: false,
-	holder: '',
+	bearer: '',
 	lastMishap: null
 });
 const running = (endsAt: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
@@ -34,7 +34,7 @@ const running = (endsAt: number, mode: TorchState['mode'] = 'standard'): TorchSt
 	endsAt,
 	pausedRemainingMs: null,
 	burnedOut: false,
-	holder: '',
+	bearer: '',
 	lastMishap: null
 });
 const paused = (remaining: number, mode: TorchState['mode'] = 'standard'): TorchState => ({
@@ -42,7 +42,7 @@ const paused = (remaining: number, mode: TorchState['mode'] = 'standard'): Torch
 	endsAt: null,
 	pausedRemainingMs: remaining,
 	burnedOut: false,
-	holder: '',
+	bearer: '',
 	lastMishap: null
 });
 // Expired is a running torch whose endsAt has passed, with `burnedOut` set as the
@@ -294,7 +294,7 @@ describe('tick', () => {
 });
 
 describe('initial torch', () => {
-	it('is idle, with no holder and no light mishap', () => {
+	it('is idle, with no bearer and no light mishap', () => {
 		expect(createInitialSessionState().torch).toEqual(idle());
 	});
 });
@@ -319,8 +319,8 @@ describe('putOut', () => {
 		expect(putOut(paused(6 * MIN, 'blitz'), T0)).toEqual(dark(6 * MIN, 'blitz'));
 	});
 
-	it('keeps the holder', () => {
-		expect(putOut({ ...paused(6 * MIN), holder: 'Mira' }, T0).holder).toBe('Mira');
+	it('keeps the bearer', () => {
+		expect(putOut({ ...paused(6 * MIN), bearer: 'Mira' }, T0).bearer).toBe('Mira');
 	});
 
 	it('does nothing when idle', () => {
@@ -360,30 +360,30 @@ describe('putOut', () => {
 });
 
 // Written when the field loses focus, so the session never sees half a name.
-describe('setHolder', () => {
-	it('sets the holder', () => {
-		expect(setHolder(idle(), 'Mira')).toEqual({ ...idle(), holder: 'Mira' });
+describe('setBearer', () => {
+	it('sets the bearer', () => {
+		expect(setBearer(idle(), 'Mira')).toEqual({ ...idle(), bearer: 'Mira' });
 	});
 
 	it('trims the name', () => {
-		expect(setHolder(idle(), '  Mira  ').holder).toBe('Mira');
+		expect(setBearer(idle(), '  Mira  ').bearer).toBe('Mira');
 	});
 
-	it('replaces the previous holder', () => {
-		expect(setHolder({ ...idle(), holder: 'Mira' }, 'Tobin').holder).toBe('Tobin');
+	it('replaces the previous bearer', () => {
+		expect(setBearer({ ...idle(), bearer: 'Mira' }, 'Tobin').bearer).toBe('Tobin');
 	});
 
 	it.each([
 		['empty', ''],
 		['blank', '   ']
-	])('clears the holder with %s text', (_, name) => {
-		expect(setHolder({ ...idle(), holder: 'Mira' }, name).holder).toBe('');
+	])('clears the bearer with %s text', (_, name) => {
+		expect(setBearer({ ...idle(), bearer: 'Mira' }, name).bearer).toBe('');
 	});
 
 	it('returns the same object when the name does not change, also after trimming', () => {
-		const torch = { ...idle(), holder: 'Mira' };
-		expect(setHolder(torch, 'Mira')).toBe(torch);
-		expect(setHolder(torch, ' Mira ')).toBe(torch);
+		const torch = { ...idle(), bearer: 'Mira' };
+		expect(setBearer(torch, 'Mira')).toBe(torch);
+		expect(setBearer(torch, ' Mira ')).toBe(torch);
 	});
 
 	it.each([
@@ -392,21 +392,21 @@ describe('setHolder', () => {
 		['paused', paused(10 * MIN)],
 		['expired', expired()]
 	])('works while %s, changing nothing else', (_, torch) => {
-		expect(setHolder(torch, 'Mira')).toEqual({ ...torch, holder: 'Mira' });
+		expect(setBearer(torch, 'Mira')).toEqual({ ...torch, bearer: 'Mira' });
 	});
 });
 
-describe('holder', () => {
+describe('bearer', () => {
 	it('survives reset, because the same person usually lights the next torch', () => {
-		expect(reset({ ...expired(), holder: 'Mira' }).holder).toBe('Mira');
+		expect(reset({ ...expired(), bearer: 'Mira' }).bearer).toBe('Mira');
 	});
 
 	it('survives lighting, pausing, adjusting and expiring', () => {
-		const lit = start({ ...idle(), holder: 'Mira' }, T0);
-		expect(lit.holder).toBe('Mira');
-		expect(pause(lit, T0).holder).toBe('Mira');
-		expect(adjust(lit, MIN, T0).holder).toBe('Mira');
-		expect(tick(lit, T0 + 120 * MIN).holder).toBe('Mira');
+		const lit = start({ ...idle(), bearer: 'Mira' }, T0);
+		expect(lit.bearer).toBe('Mira');
+		expect(pause(lit, T0).bearer).toBe('Mira');
+		expect(adjust(lit, MIN, T0).bearer).toBe('Mira');
+		expect(tick(lit, T0 + 120 * MIN).bearer).toBe('Mira');
 	});
 });
 
@@ -417,7 +417,7 @@ describe('lastMishap', () => {
 		id: 'm1',
 		roll: 4,
 		logText: 'Light mishap: Water',
-		holder: 'Mira'
+		bearer: 'Mira'
 	};
 
 	it('is cleared by reset', () => {

@@ -9,7 +9,7 @@ import {
 	pause,
 	putOut,
 	reset,
-	setHolder,
+	setBearer,
 	start,
 	tick
 } from './torch';
@@ -79,6 +79,6 @@ export function putOutTorch(): void {
 	clock = now;
 }
 
-export function changeHolder(name: string): void {
-	writeTorch(setHolder(session.torch, name));
+export function changeBearer(name: string): void {
+	writeTorch(setBearer(session.torch, name));
 }

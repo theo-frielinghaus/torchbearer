@@ -6,7 +6,7 @@ export interface LightMishap {
 	roll: number; // d6
 	name: string;
 	gmText: string; // shown to the GM
-	logText: string; // written to the notes, followed by the torch holder if there is one
+	logText: string; // written to the notes, followed by the torch bearer if there is one
 }
 
 // Light Mishaps, Shadowdark core rulebook p. 110.
@@ -22,8 +22,8 @@ export const LIGHT_MISHAPS: readonly LightMishap[] = [
 		roll: 2,
 		name: 'Burning Flare',
 		gmText:
-			'A sudden flare burns the hand of the holder, even if light source is magical. 1 Damage. DC 18 DEX or drop light source.',
-		logText: 'Light mishap: A sudden flare burns the hand of the holder.'
+			'A sudden flare burns the hand of the bearer, even if light source is magical. 1 Damage. DC 18 DEX or drop light source.',
+		logText: 'Light mishap: A sudden flare burns the hand of the bearer.'
 	},
 	{
 		roll: 3,
@@ -44,13 +44,13 @@ export const LIGHT_MISHAPS: readonly LightMishap[] = [
 		name: 'Smothering Debris',
 		gmText:
 			'Falling rocks, mud, leaves or ash threaten to smother the flame. DC 12 DEX or flames go out.',
-		logText: 'Light mishap: Debris threatens to smother the flame. '
+		logText: 'Light mishap: Debris threatens to smother the flame.'
 	},
 	{
 		roll: 6,
 		name: 'Igniting Spark',
 		gmText:
-			'If lightsource is open flame: Sparks fly over and ignite surrounding objecs. 1d4 flammable objects around holder ignite. DC 12 DEX to extinguish one object.',
+			'If light source is open flame: Sparks fly over and ignite surrounding objects. 1d4 flammable objects around bearer ignite. DC 12 DEX to extinguish one object.',
 		logText: 'Light mishap: Sparks from the open flame ignite surrounding objects.'
 	}
 ];
@@ -74,6 +74,6 @@ export function rollLightMishap(
 	if (!mishap) return torch;
 	return {
 		...torch,
-		lastMishap: { id, roll, logText: mishap.logText, holder: torch.holder }
+		lastMishap: { id, roll, logText: mishap.logText, bearer: torch.bearer }
 	};
 }

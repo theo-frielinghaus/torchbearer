@@ -145,8 +145,8 @@ export function addNote(state: RoundState, text: string): RoundState {
 	return { ...state, notes: [...state.notes, { round: state.round, text: trimmed, kind: 'gm' }] };
 }
 
-function withHolder(text: string, holder: string): string {
-	return holder === '' ? text : `${text} (torch holder: ${holder})`;
+function withBearer(text: string, bearer: string): string {
+	return bearer === '' ? text : `${text} (torch bearer: ${bearer})`;
 }
 
 /**
@@ -157,10 +157,10 @@ export function noteTorchChange(
 	state: RoundState,
 	wasBurnedOut: boolean,
 	isBurnedOut: boolean,
-	holder = ''
+	bearer = ''
 ): RoundState {
 	if (wasBurnedOut === isBurnedOut) return state;
-	const text = withHolder(isBurnedOut ? 'Torch went out' : 'Torch relit', holder);
+	const text = withBearer(isBurnedOut ? 'Torch went out' : 'Torch relit', bearer);
 	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
 }
 
@@ -171,12 +171,12 @@ export function noteLightMishap(
 	current: RolledLightMishap | null
 ): RoundState {
 	if (!current || previous?.id === current.id) return state;
-	const text = withHolder(current.logText, current.holder);
+	const text = withBearer(current.logText, current.bearer);
 	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
 }
 
-/** Called by the RoundTracker's edge when torch.holder changes. */
-export function noteHolderChange(state: RoundState, previous: string, current: string): RoundState {
+/** Called by the RoundTracker's edge when torch.bearer changes. */
+export function noteBearerChange(state: RoundState, previous: string, current: string): RoundState {
 	if (current === '' || current === previous) return state;
 	return { ...state, notes: withAutoNotes(state, state.round, [`Torch passed to ${current}`]) };
 }

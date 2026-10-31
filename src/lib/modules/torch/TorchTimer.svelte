@@ -2,7 +2,7 @@
 	import { session } from '$lib/stores/session.svelte';
 	import {
 		adjustTorch,
-		changeHolder,
+		changeBearer,
 		pauseTorch,
 		putOutTorch,
 		resetTorch,
@@ -49,11 +49,11 @@
 
 	// The session only gets the name when the field loses focus, so the RoundTracker
 	// never sees half a name.
-	let holderDraft = $state(session.torch.holder);
+	let bearerDraft = $state(session.torch.bearer);
 
-	function commitHolder(): void {
-		changeHolder(holderDraft);
-		holderDraft = session.torch.holder;
+	function commitBearer(): void {
+		changeBearer(bearerDraft);
+		bearerDraft = session.torch.bearer;
 	}
 </script>
 
@@ -76,7 +76,7 @@
 	</div>
 
 	<label class="flex flex-col gap-1 text-lg font-semibold">
-		Torch holder
+		Torch bearer
 		<input
 			type="text"
 			class="min-h-14 rounded-xl border-2 bg-transparent px-3 font-normal {dark
@@ -85,8 +85,8 @@
 			autocomplete="off"
 			enterkeyhint="done"
 			placeholder="Name"
-			bind:value={holderDraft}
-			onblur={commitHolder}
+			bind:value={bearerDraft}
+			onblur={commitBearer}
 			onkeydown={(event) => {
 				if (event.key === 'Enter') event.currentTarget.blur();
 			}}

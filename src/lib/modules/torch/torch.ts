@@ -44,7 +44,7 @@ export function reset(torch: TorchState): TorchState {
 		endsAt: null,
 		pausedRemainingMs: null,
 		burnedOut: torch.burnedOut,
-		holder: torch.holder,
+		bearer: torch.bearer,
 		lastMishap: null
 	};
 }
@@ -65,10 +65,10 @@ export function putOut(torch: TorchState, now: number): TorchState {
 	};
 }
 
-export function setHolder(torch: TorchState, name: string): TorchState {
-	const holder = name.trim();
-	if (holder === torch.holder) return torch;
-	return { ...torch, holder };
+export function setBearer(torch: TorchState, name: string): TorchState {
+	const bearer = name.trim();
+	if (bearer === torch.bearer) return torch;
+	return { ...torch, bearer };
 }
 
 export function setMode(torch: TorchState, mode: TorchMode, now: number): TorchState {
