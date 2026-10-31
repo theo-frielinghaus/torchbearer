@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counting, fixed, landOn, sequence } from '$lib/dice.fixtures';
+import { counting, fixed, landOn } from '$lib/dice.fixtures';
 import { isSameCharacter, parseDuration } from './effect-input';
 
 // The duration field takes one line of text and never refuses it. What the text
@@ -24,6 +24,7 @@ describe('parseDuration', () => {
 		});
 	});
 
+	// Which notation is valid and what a roll sums to is tested in lib/dice.spec.ts.
 	describe('dice', () => {
 		it('rolls the dice and keeps the notation next to the result', () => {
 			expect(parseDuration('1d6', fixed(landOn(4, 6)))).toEqual({
@@ -33,12 +34,7 @@ describe('parseDuration', () => {
 			});
 		});
 
-		it('sums several dice', () => {
-			const random = sequence(landOn(2, 6), landOn(5, 6));
-			expect(parseDuration('2d6', random)).toMatchObject({ rounds: 7, notation: '2d6' });
-		});
-
-		it('reads dice without a count, in any case, with spaces around', () => {
+		it('keeps the notation as typed, without the spaces around it', () => {
 			expect(parseDuration('  D6 ', fixed(landOn(1, 6)))).toEqual({
 				kind: 'rounds',
 				rounds: 1,
@@ -64,22 +60,12 @@ describe('parseDuration', () => {
 	// No rejections: whatever is not understood is shown as typed and never ends
 	// by itself. The GM edits it if it was a mistake.
 	describe('free text', () => {
-		it.each([
-			'1 day',
-			'2 days',
-			'2d',
-			'3 rounds',
-			'3r',
-			'2d6+1',
-			'1d2000',
-			'1d0',
-			'0d6',
-			'-1',
-			'1.5',
-			'!!!'
-		])('reads %j as text', (input) => {
-			expect(parseDuration(input, fixed(0))).toEqual({ kind: 'text', text: input });
-		});
+		it.each(['1 day', '2 days', '2d', '3 rounds', '3r', '2d6+1', '1d2000', '-1', '1.5', '!!!'])(
+			'reads %j as text',
+			(input) => {
+				expect(parseDuration(input, fixed(0))).toEqual({ kind: 'text', text: input });
+			}
+		);
 
 		it('trims the text', () => {
 			expect(parseDuration('  2 days ', fixed(0))).toEqual({ kind: 'text', text: '2 days' });
