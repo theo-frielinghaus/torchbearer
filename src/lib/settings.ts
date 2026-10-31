@@ -2,12 +2,14 @@ import type { ModuleId } from './types';
 
 export interface Settings {
 	modules: Record<ModuleId, boolean>;
+	keepScreenOn: boolean;
 }
 
 export const MODULE_ORDER: readonly ModuleId[] = ['torch', 'rounds', 'encounters'];
 
 export const DEFAULT_SETTINGS: Settings = {
-	modules: { torch: true, rounds: true, encounters: true }
+	modules: { torch: true, rounds: true, encounters: true },
+	keepScreenOn: true
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,7 +43,9 @@ export function parseSettings(raw: string | null): Settings {
 	for (const id of MODULE_ORDER) {
 		if (typeof stored[id] === 'boolean') modules[id] = stored[id];
 	}
-	const settings = { modules };
+	const keepScreenOn =
+		typeof parsed.keepScreenOn === 'boolean' ? parsed.keepScreenOn : DEFAULT_SETTINGS.keepScreenOn;
+	const settings = { modules, keepScreenOn };
 	return activeModules(settings).length > 0 ? settings : structuredClone(DEFAULT_SETTINGS);
 }
 
@@ -58,6 +62,10 @@ export function setModuleActive(settings: Settings, id: ModuleId, active: boolea
 	if (settings.modules[id] === active) return settings;
 	if (!active && !canSwitchOff(settings, id)) return settings;
 	return { ...settings, modules: { ...settings.modules, [id]: active } };
+}
+
+export function setKeepScreenOn(settings: Settings, keepScreenOn: boolean): Settings {
+	return { ...settings, keepScreenOn };
 }
 
 /** The module to show on the mobile tab bar: the current one, or the first one on. */
