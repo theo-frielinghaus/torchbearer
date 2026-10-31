@@ -6,7 +6,8 @@
 	import StatusBar from '$lib/components/StatusBar.svelte';
 	import ToggleList from '$lib/components/ToggleList.svelte';
 	import { session } from '$lib/stores/session.svelte';
-	import { settings, switchModule } from '$lib/stores/settings.svelte';
+	import { settings, switchKeepScreenOn, switchModule } from '$lib/stores/settings.svelte';
+	import { keepScreenAwake, wakeLockAvailable } from '$lib/wake-lock.svelte';
 	import { canSwitchOff, MODULE_ORDER } from '$lib/settings';
 	import type { ModuleId } from '$lib/types';
 	import { pauseTorch, torchView } from '$lib/modules/torch/torch.svelte';
@@ -16,6 +17,8 @@
 
 	let { children } = $props();
 
+	keepScreenAwake();
+	
 	// Only when installed: in a browser tab some browsers would prompt for it.
 	if (window.matchMedia('(display-mode: standalone)').matches) {
 		void navigator.storage?.persist();
@@ -44,6 +47,15 @@
 			disabled: !canSwitchOff(settings, id)
 		}))
 	);
+
+	const screenToggles = $derived([
+		{
+			id: 'keepScreenOn',
+			label: 'Keep screen on',
+			on: wakeLockAvailable() && settings.keepScreenOn,
+			disabled: !wakeLockAvailable()
+		}
+	]);
 
 	function toggleModule(id: ModuleId, on: boolean): void {
 		// A hidden torch would burn down unseen, and nothing ticks while it is off.
@@ -105,6 +117,12 @@
 			items={moduleToggles}
 			hint="At least one module stays on."
 			onchange={toggleModule}
+		/>
+		<ToggleList
+			title="Screen"
+			items={screenToggles}
+			hint="Not available in this browser."
+			onchange={(_id, on) => switchKeepScreenOn(on)}
 		/>
 		<!-- Mounted only while open, so the editor starts from the current tables. -->
 		{#if settingsOpen}<TableEditor />{/if}
