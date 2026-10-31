@@ -387,7 +387,9 @@ export interface EncounterTable {
 - Rolling on a table never fails unless the table is empty: a roll in a gap
   between entries is rerolled until it lands on one. If no roll of the dice
   can land on an entry, the nearest entry is taken instead of rerolling
-  forever. Only an empty table gives no result.
+  forever. Only an empty table gives no result, or dice that cannot be read,
+  which only hand-edited storage can hold. The generator then shows a hint
+  to fix the table in the settings instead of the roll button.
 - `count` is never missing: a single creature is `'1'`, not `null`. `null`
   would mean the data is missing, which it is not.
 - `oneShot: true` means the entry is struck through once the encounter is
@@ -478,6 +480,11 @@ README).
   nothing.
 - An unknown format version is unreadable and loads the defaults, like any
   other unreadable data.
+- Stored tables can be edited by hand. A table is only dropped, silently, for
+  what the editor cannot show or repair: a wrong shape, non-integer range
+  bounds, a `timesConfirmed` that is not a non-negative integer, or duplicate
+  entry ids. Of two tables with one id, the first stays. Everything the editor
+  can repair stays, since dropping it loses it for good on the next save.
 - Writing always writes the current format version.
 
 ## UI conventions

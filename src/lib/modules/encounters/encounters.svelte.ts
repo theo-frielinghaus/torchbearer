@@ -3,7 +3,7 @@ import type { EncounterCheck, EncounterTable, RolledEncounter } from '$lib/types
 import * as logic from './encounter';
 import { deleteTable, saveTable } from './editor';
 import { parseTables, serializeTables } from './storage';
-import { findTable, resetCounters, resetUsed } from './table';
+import { canRoll, findTable, resetCounters, resetUsed } from './table';
 import type { TableIssue } from './validation';
 
 const STORAGE_KEY = 'torchbearer.encounterTables';
@@ -71,6 +71,9 @@ export const encounterView = {
 	},
 	get tables(): EncounterTable[] {
 		return state.tables;
+	},
+	get canRoll(): boolean {
+		return canRoll(findTable(state.tables, state.activeTableId));
 	},
 	get rolled(): RolledEncounter | null {
 		return state.rolled;

@@ -35,6 +35,10 @@ function nearestEntry(table: EncounterTable, roll: number): EncounterEntry {
 	);
 }
 
+export function canRoll(table: EncounterTable): boolean {
+	return table.entries.length > 0 && parseDice(table.dice) !== null;
+}
+
 /**
  * Rolls the table dice and rerolls gaps until it lands on an entry. Gives no
  * result only for an empty table (or dice it cannot read).
@@ -44,7 +48,7 @@ export function rollOnTable(
 	random: RandomSource
 ): { roll: number; entry: EncounterEntry } | undefined {
 	const dice = parseDice(table.dice);
-	if (!dice || table.entries.length === 0) return undefined;
+	if (!dice || !canRoll(table)) return undefined;
 
 	const { min, max } = diceRange(dice);
 	let reachable = false;
