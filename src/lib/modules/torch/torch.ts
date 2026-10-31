@@ -39,7 +39,36 @@ export function pause(torch: TorchState, now: number): TorchState {
 }
 
 export function reset(torch: TorchState): TorchState {
-	return { mode: torch.mode, endsAt: null, pausedRemainingMs: null, burnedOut: torch.burnedOut };
+	return {
+		mode: torch.mode,
+		endsAt: null,
+		pausedRemainingMs: null,
+		burnedOut: torch.burnedOut,
+		holder: torch.holder,
+		lastMishap: null
+	};
+}
+
+/**
+ * The GM's call after a light mishap. Stays paused with the remaining time, so
+ * start relights it and reset replaces it.
+ */
+export function putOut(torch: TorchState, now: number): TorchState {
+	const status = getStatus(torch, now);
+	if (torch.burnedOut || (status !== 'running' && status !== 'paused')) return torch;
+	return {
+		...torch,
+		endsAt: null,
+		pausedRemainingMs: getRemainingMs(torch, now),
+		burnedOut: true,
+		lastMishap: null
+	};
+}
+
+export function setHolder(torch: TorchState, name: string): TorchState {
+	const holder = name.trim();
+	if (holder === torch.holder) return torch;
+	return { ...torch, holder };
 }
 
 export function setMode(torch: TorchState, mode: TorchMode, now: number): TorchState {
@@ -68,7 +97,7 @@ export function adjust(torch: TorchState, deltaMs: number, now: number): TorchSt
  */
 export function tick(torch: TorchState, now: number): TorchState {
 	if (torch.burnedOut || getStatus(torch, now) !== 'expired') return torch;
-	return { ...torch, burnedOut: true };
+	return { ...torch, burnedOut: true, lastMishap: null };
 }
 
 /** mm:ss, rounding up so 00:00 only shows once the torch has expired. */
