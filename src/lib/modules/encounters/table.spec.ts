@@ -4,6 +4,7 @@ import { sequence, landOn, counting } from '$lib/dice.fixtures';
 import { entry, table, crypt, gappy, confirmed } from './fixtures';
 import { DEFAULT_TABLES } from './default-tables';
 import {
+	canRoll,
 	findEntry,
 	findTable,
 	rollOnTable,
@@ -152,6 +153,28 @@ describe('rollOnTable', () => {
 		const before = structuredClone(crypt);
 		rollOnTable(crypt, () => 0);
 		expect(crypt).toEqual(before);
+	});
+});
+
+// Tells the generator when "Roll encounter" would do nothing, so it can send the
+// GM to the editor instead. Agrees with rollOnTable.
+describe('canRoll', () => {
+	it('is true for a table with entries and readable dice', () => {
+		expect(canRoll(crypt)).toBe(true);
+	});
+
+	it('is true for a table with gaps', () => {
+		expect(canRoll(gappy)).toBe(true);
+	});
+
+	it('is false for an empty table', () => {
+		expect(canRoll(table([]))).toBe(false);
+	});
+
+	it.each(['banana', '', '50d100'])('is false for the dice %j', (dice) => {
+		const unreadable = table([entry('a', 2, 12)], dice);
+		expect(canRoll(unreadable)).toBe(false);
+		expect(rollOnTable(unreadable, () => 0)).toBeUndefined();
 	});
 });
 
