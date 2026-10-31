@@ -9,7 +9,14 @@ export function createInitialSessionState(): SessionState {
 		notes: [],
 		roundsSinceCheck: 0,
 		lastEncounterCheck: null,
-		torch: { mode: 'standard', endsAt: null, pausedRemainingMs: null, burnedOut: false },
+		torch: {
+			mode: 'standard',
+			endsAt: null,
+			pausedRemainingMs: null,
+			burnedOut: false,
+			holder: '',
+			lastMishap: null
+		},
 		encounter: null,
 		history: []
 	};

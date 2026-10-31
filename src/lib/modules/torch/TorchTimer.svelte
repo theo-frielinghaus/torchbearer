@@ -2,8 +2,11 @@
 	import { session } from '$lib/stores/session.svelte';
 	import {
 		adjustTorch,
+		changeHolder,
 		pauseTorch,
+		putOutTorch,
 		resetTorch,
+		rollMishap,
 		startTicking,
 		startTorch,
 		torchView
@@ -40,6 +43,18 @@
 			dark ? 'border-stone-100 active:bg-stone-800' : 'border-stone-900 active:bg-stone-200'
 		}`
 	);
+	const canRollMishap = $derived(
+		!dark && (torchView.status === 'running' || torchView.status === 'paused')
+	);
+
+	// The session only gets the name when the field loses focus, so the RoundTracker
+	// never sees half a name.
+	let holderDraft = $state(session.torch.holder);
+
+	function commitHolder(): void {
+		changeHolder(holderDraft);
+		holderDraft = session.torch.holder;
+	}
 </script>
 
 <section class="flex flex-1 flex-col gap-6 p-4 {dark ? 'bg-stone-950 text-stone-100' : ''}">
@@ -60,12 +75,29 @@
 		{/if}
 	</div>
 
+	<label class="flex flex-col gap-1 text-lg font-semibold">
+		Torch holder
+		<input
+			type="text"
+			class="min-h-14 rounded-xl border-2 bg-transparent px-3 font-normal {dark
+				? 'border-stone-100'
+				: 'border-stone-900'}"
+			autocomplete="off"
+			enterkeyhint="done"
+			bind:value={holderDraft}
+			onblur={commitHolder}
+			onkeydown={(event) => {
+				if (event.key === 'Enter') event.currentTarget.blur();
+			}}
+		/>
+	</label>
+
 	{#if torchView.status === 'idle'}
 		<button type="button" class={button} onclick={startTorch}>Light torch</button>
 	{:else if torchView.status === 'running'}
 		<button type="button" class={button} onclick={pauseTorch}>Pause</button>
 	{:else if torchView.status === 'paused'}
-		<button type="button" class={button} onclick={startTorch}>Resume</button>
+		<button type="button" class={button} onclick={startTorch}>{dark ? 'Relight' : 'Resume'}</button>
 	{/if}
 
 	{#if torchView.status === 'running' || torchView.status === 'paused'}
@@ -85,7 +117,25 @@
 
 	{#if torchView.status !== 'idle'}
 		<button type="button" class={button} onclick={resetTorch}>
-			{torchView.status === 'expired' ? 'New torch' : 'Reset'}
+			{dark || torchView.status === 'expired' ? 'New torch' : 'Reset'}
 		</button>
+	{/if}
+
+	{#if canRollMishap}
+		<button
+			type="button"
+			class="min-h-11 self-center rounded-lg border border-stone-900 px-4 active:bg-stone-200"
+			onclick={rollMishap}
+		>
+			Light mishap
+		</button>
+
+		{#if torchView.mishap}
+			<div class="flex flex-col gap-2 rounded-xl border-2 border-stone-900 p-3">
+				<p class="text-lg font-bold">{torchView.mishap.roll}: {torchView.mishap.name}</p>
+				<p class="whitespace-pre-line">{torchView.mishap.gmText}</p>
+				<button type="button" class={button} onclick={putOutTorch}>Put torch out</button>
+			</div>
+		{/if}
 	{/if}
 </section>

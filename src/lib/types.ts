@@ -6,7 +6,16 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
-	burnedOut: boolean; // set on expiry, cleared when a new torch is lit
+	burnedOut: boolean; // set on expiry or when put out, cleared when a torch is lit
+	holder: string; // who holds the torch, '' when nobody is set
+	lastMishap: RolledLightMishap | null; // until the next roll, a reset or the torch going out
+}
+
+export interface RolledLightMishap {
+	id: string; // tells two identical rolls in a row apart
+	roll: number; // d6
+	logText: string; // carried here because the RoundTracker cannot read the torch's table
+	holder: string; // at the time of the roll
 }
 
 export interface Effect {
