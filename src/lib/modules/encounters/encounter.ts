@@ -71,7 +71,7 @@ function rollActivity(random: RandomSource): RolledEncounter['activity'] {
 
 /**
  * Rolls in a fixed order: table, group size, distance, reaction, activity.
- * Gives no result only for an empty table.
+ * Gives no result only for an empty table or dice that cannot be read.
  */
 export function rollEncounter(
 	table: EncounterTable,

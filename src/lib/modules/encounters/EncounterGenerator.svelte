@@ -42,6 +42,10 @@
 
 	{#if encounterView.table.entries.length === 0}
 		<p class="text-stone-600">This table has no entries yet. Add some in the settings.</p>
+	{:else if !encounterView.canRoll}
+		<p class="text-stone-600">
+			The dice "{encounterView.table.dice}" of this table cannot be read. Fix them in the settings.
+		</p>
 	{:else}
 		{#if encounterView.checkPending}
 			<p class="rounded-xl bg-red-100 p-3 text-lg font-semibold text-red-900">
