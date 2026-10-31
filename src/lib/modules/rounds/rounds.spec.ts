@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { ConfirmedEncounter, DangerLevel, Effect, Note, SessionState } from '$lib/types';
+import type {
+	ConfirmedEncounter,
+	DangerLevel,
+	Effect,
+	Note,
+	RolledLightMishap,
+	SessionState
+} from '$lib/types';
 import {
 	EFFECT_LIMIT,
 	ENCOUNTER_CHECK_INTERVAL,
@@ -10,6 +17,8 @@ import {
 	isEncounterCheckDue,
 	nextRound,
 	noteEncounterChange,
+	noteHolderChange,
+	noteLightMishap,
 	noteTorchChange,
 	removeEffect,
 	resetRounds,
@@ -689,6 +698,135 @@ describe('noteTorchChange', () => {
 		expect(noteTorchChange(s, false, true)).toEqual({
 			...s,
 			notes: [autoNote(3, 'Torch went out')]
+		});
+	});
+});
+
+describe('noteTorchChange with a torch holder', () => {
+	it('names the holder when the torch goes out', () => {
+		expect(noteTorchChange(state({ round: 4 }), false, true, 'Mira').notes).toEqual([
+			autoNote(4, 'Torch went out (torch holder: Mira)')
+		]);
+	});
+
+	it('names the holder when the torch is relit', () => {
+		expect(noteTorchChange(state({ round: 6 }), true, false, 'Mira').notes).toEqual([
+			autoNote(6, 'Torch relit (torch holder: Mira)')
+		]);
+	});
+
+	it('leaves the suffix out when nobody is set', () => {
+		expect(noteTorchChange(state(), false, true, '').notes).toEqual([
+			autoNote(1, 'Torch went out')
+		]);
+	});
+});
+
+// The RoundTracker cannot read the torch's table, so the session carries the log
+// text. Its edge watches torch.lastMishap and passes the previous and current
+// value. The id tells two identical rolls in a row apart.
+describe('noteLightMishap', () => {
+	const mishap = (overrides: Partial<RolledLightMishap> = {}): RolledLightMishap => ({
+		id: 'm1',
+		roll: 4,
+		logText: 'Light mishap: Water',
+		holder: '',
+		...overrides
+	});
+
+	it('adds the log text as a note in the current round', () => {
+		const notes = [gmNote(1, 'Entered the crypt')];
+		expect(noteLightMishap(state({ round: 4, notes }), null, mishap()).notes).toEqual([
+			...notes,
+			autoNote(4, 'Light mishap: Water')
+		]);
+	});
+
+	it('names the holder at the time of the roll', () => {
+		const rolled = mishap({ holder: 'Mira' });
+		expect(noteLightMishap(state(), null, rolled).notes).toEqual([
+			autoNote(1, 'Light mishap: Water (torch holder: Mira)')
+		]);
+	});
+
+	it('adds a note for a new roll that replaces an earlier one', () => {
+		const next = mishap({ id: 'm2', roll: 2, logText: 'Light mishap: Fire' });
+		expect(noteLightMishap(state(), mishap(), next).notes).toEqual([
+			autoNote(1, 'Light mishap: Fire')
+		]);
+	});
+
+	it('adds a note for each of two identical rolls in a row', () => {
+		expect(noteLightMishap(state(), mishap(), mishap({ id: 'm2' })).notes).toEqual([
+			autoNote(1, 'Light mishap: Water')
+		]);
+	});
+
+	it.each([
+		['no roll', null, null],
+		['the same roll', mishap(), mishap()],
+		['a result that was cleared', mishap(), null]
+	])('does nothing for %s', (_, previous, current) => {
+		const s = state();
+		expect(noteLightMishap(s, previous, current)).toEqual(s);
+	});
+
+	it('changes nothing but the notes', () => {
+		const s = state({
+			round: 3,
+			baseDangerLevel: 'risky',
+			effects: [effect('a', 2)],
+			roundsSinceCheck: 2,
+			history: [snapshotOf(state())]
+		});
+		expect(noteLightMishap(s, null, mishap())).toEqual({
+			...s,
+			notes: [autoNote(3, 'Light mishap: Water')]
+		});
+	});
+});
+
+// Its edge watches torch.holder, which only changes when the field loses focus.
+// A typo fix counts as a handover for now.
+describe('noteHolderChange', () => {
+	it('adds a note in the current round for a first name', () => {
+		const notes = [gmNote(1, 'Entered the crypt')];
+		expect(noteHolderChange(state({ round: 2, notes }), '', 'Mira').notes).toEqual([
+			...notes,
+			autoNote(2, 'Torch passed to Mira')
+		]);
+	});
+
+	it('adds a note for a different name', () => {
+		expect(noteHolderChange(state(), 'Mira', 'Tobin').notes).toEqual([
+			autoNote(1, 'Torch passed to Tobin')
+		]);
+	});
+
+	it('adds no note when the field is cleared, because nothing happened in the game', () => {
+		const s = state();
+		expect(noteHolderChange(s, 'Mira', '')).toEqual(s);
+	});
+
+	it.each([
+		['the same name', 'Mira', 'Mira'],
+		['still nobody', '', '']
+	])('does nothing for %s', (_, previous, current) => {
+		const s = state();
+		expect(noteHolderChange(s, previous, current)).toEqual(s);
+	});
+
+	it('changes nothing but the notes', () => {
+		const s = state({
+			round: 3,
+			baseDangerLevel: 'risky',
+			effects: [effect('a', 2)],
+			roundsSinceCheck: 2,
+			history: [snapshotOf(state())]
+		});
+		expect(noteHolderChange(s, '', 'Mira')).toEqual({
+			...s,
+			notes: [autoNote(3, 'Torch passed to Mira')]
 		});
 	});
 });
