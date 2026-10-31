@@ -159,10 +159,20 @@ export interface RolledLightMishap {
 	bearer: string; // at the time of the roll
 }
 
+export interface FocusState {
+	caster: string; // as typed
+	checkDue: boolean;
+	missedChecks: number; // rounds that started with the check unanswered
+	conflict: 'none' | 'open' | 'accepted'; // 'open' marks the new effect of a conflict
+	startLogged: boolean; // false while an open conflict holds back the start note
+}
+
 export interface Effect {
 	id: string;
 	name: string;
-	remaining: number; // rounds left
+	remaining: number | null; // rounds left, null for no round limit
+	durationText?: string; // free text duration, shown as typed
+	focus?: FocusState;
 }
 
 export interface Note {
@@ -170,6 +180,7 @@ export interface Note {
 	text: string;
 	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
 	encounterId?: string; // set on the RoundTracker's notes about an encounter
+	effectId?: string; // set on "lost focus" notes, so restoring a focus can remove them
 }
 
 export interface EncounterCheck {
@@ -350,26 +361,102 @@ the same, but also wipe the torch and the encounter, and is not obvious.
 
 ### Effects
 
-- `remaining` is decremented on round change.
-- At 0 an effect shows as expired and triggers a banner.
+- `remaining` is decremented on round change, unless it is `null`.
+- At 0 an effect shows as expired and triggers a banner. A failed focus shows
+  as expired too, but raises no banner: the GM just tapped it right there.
 - Expired effects are removed on the following round change.
-- The RoundTracker lists effects by remaining rounds, soonest first; equal
-  ones keep the order they were added. The session keeps the order added.
+- The RoundTracker lists expired effects first, then focus effects (most missed
+  checks first), then effects with rounds left (soonest first), then free text.
+  Equal ones keep the order they were added. The session keeps the order added.
 - Only three running effects show until the GM expands the list ("Show n
-  more"), so the notes stay close. Expired effects always show, first, and do
-  not count towards the three. The expanded state is UI state only.
+  more"), so the notes stay close. Expired and focus effects always show and
+  do not count towards the three. The expanded state is UI state only.
+
+The duration field is one line of text and never refuses what is typed. Trimmed,
+it means, in this order (`effect-input.ts`):
+
+| Input                | Result                                    | Examples                     |
+| -------------------- | ----------------------------------------- | ---------------------------- |
+| Empty                | 1 round                                   |                              |
+| Whole number         | That many rounds; 0 is expired right away | `3`, `0`                     |
+| Valid dice           | Rolled once, then rounds                  | `1d6`, `d6`                  |
+| Starts with a letter | Focus, the text is the character          | `Alice`, `Éowyn`             |
+| Anything else        | No round limit, shows the text as typed   | `1 day`, `3 rounds`, `2d6+1` |
+
+- Free text means nothing to the app: `2 days` does not count down, and neither
+  does `3 rounds`. A time jump is for the GM to edit.
+- An empty effect name is ignored and the form keeps what was typed.
+- The card shows only a rolled result; the log also keeps the notation. Rolling
+  again means typing the dice again.
+
+Editing: tapping a card's text turns it into the name and duration fields, with
+Save and Cancel, one card at a time. "Next round" closes it without saving.
+
+- The duration goes through the same parser. It starts as the rounds left (never
+  the dice, so saving cannot reroll by accident), the free text or the character.
+- Saving without a change does nothing. An empty name keeps the editor open.
+- A new duration revives an expired effect. The old "expired" note stays.
+- Becoming a focus counts as a new focus: first check next round. Changing only
+  the spell or the character of a focus keeps its check and missed count. A
+  failed focus stays expired while its character stays; "Undo" brings it back.
+
+### Focus
+
+A character can focus on one spell at a time and rolls a spellcasting check every
+round to keep it. Focus effects are blue and read "Alice focuses on: Bless".
+
+- The check is due from the round after the focus started, once per round, also
+  outside combat mode. Each due check is one bar above the effect list, most
+  missed checks first, with "Success" and "Failure". It is not a banner, and it
+  shows on the Rounds tab like a due encounter check.
+- The bar replaces the effect's card to keep the list short, so it also offers
+  what the card does: tapping its text edits the effect, × removes it.
+- Success keeps the effect. Failure marks it expired for the rest of the round.
+- The app never decides by itself: an unanswered check stays due and does not
+  stack. Each round that starts with it unanswered shows in the bar, e.g. "(1
+  missed)". Answering resets it. This is a reminder only.
+- A failed focus offers "Undo", since round undo is the wrong tool for a
+  mis-tap. It removes the "lost focus" note and returns the check and missed
+  count. It is hidden while the same character has another running focus.
+
+A second running focus for the same character is a conflict. Names are the same
+when they match in lowercase with only letters and digits kept, or are one typo
+apart (a wrong, missing or extra character, or two neighbours swapped). With 3
+characters or fewer on either side only an exact match counts.
+
+- Both cards turn red, overriding blue, with the slow pulse of "Darkness" (no
+  blinking, no pulse under `prefers-reduced-motion`). One bar per new effect
+  names every match, and shows on the Rounds tab.
+- "Keep new" expires every match, with no banner. "Keep old" removes the new
+  effect. "Ignore" keeps all of them, whatever the reason (different characters,
+  a homebrew rule), and is remembered on the new effect until its character is
+  edited.
+- While open, the new effect's start is not logged. It is logged in the round
+  the conflict ends, however it ends, because a note cannot be backdated: notes
+  are grouped by consecutive rounds. Removed as "new", it is never logged.
+- While open, next round is not blocked, and no effect in the conflict shows a
+  check or counts one as missed.
+- Removing or failing the old effect, or editing either so they no longer match,
+  ends the conflict the same way.
+- Editing an effect so it matches opens a conflict with it as the new one. If it
+  was logged, its "changed" note is written right away. An effect not logged yet
+  writes no "changed" note: its start note later uses the current values.
 
 ### Notes
 
 - A note belongs to the round it was written in. Several notes in one round
   are separate entries with the same round number.
-- The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect,
+- The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect
+  (`Effect started: Bless (1d6: 4 rounds)`, or `Alice focuses on: Bless`), an
+  effect being edited (`Effect changed: Curse (2 days → 1 day)`), a focus being
+  lost (`Alice lost focus on: Bless`),
   an effect reaching 0, a manual change of the base danger level, an encounter
   check rolling an encounter, combat mode starting and ending, the torch going
   out, the torch being relit after darkness, a light mishap, the torch being
   passed to someone, an encounter being confirmed, its attitude changing
   through the reaction modifier, and an encounter being over. Notes the GM
   writes are `kind: 'gm'`.
+- A passed focus check and removing an effect with × write no note.
 - The TorchTimer never writes notes. The RoundTracker watches
   `torch.burnedOut`, `torch.lastMishap` and `torch.bearer` and writes the torch
   notes itself, so "relit" only means the end of darkness.
@@ -557,7 +644,8 @@ README).
     returns to it when the torch is relit. Tapping a level still sets the
     base level.
 - Mobile: tab bar at the bottom. Module icons carry state (red torch when the
-  timer has expired, counter badge on the round tab when a check is due).
+  timer has expired, badge dot on the round tab when an encounter check or a
+  focus check is due or a focus conflict is open).
   With two active modules the bar has two columns, with one module it
   disappears.
 - Wide screens: all active modules side by side as columns.
