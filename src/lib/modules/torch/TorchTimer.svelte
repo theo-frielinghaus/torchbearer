@@ -84,6 +84,7 @@
 				: 'border-stone-900'}"
 			autocomplete="off"
 			enterkeyhint="done"
+			placeholder="Name"
 			bind:value={holderDraft}
 			onblur={commitHolder}
 			onkeydown={(event) => {
