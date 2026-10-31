@@ -25,11 +25,11 @@ describe('LIGHT_MISHAPS', () => {
 	it('is the d6 table, in the order of the rules', () => {
 		expect(LIGHT_MISHAPS.map(({ roll, name }) => [roll, name])).toEqual([
 			[1, 'Dud'],
-			[2, 'Fire'],
-			[3, 'Air'],
-			[4, 'Water'],
-			[5, 'Earth'],
-			[6, 'Spark']
+			[2, 'Burning Flare'],
+			[3, 'Gust of Wind'],
+			[4, 'Drop of Water'],
+			[5, 'Smothering Debris'],
+			[6, 'Igniting Spark']
 		]);
 	});
 
