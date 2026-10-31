@@ -1521,7 +1521,7 @@ describe('focus conflict', () => {
 		});
 	});
 
-	describe('remove new', () => {
+	describe('keep old', () => {
 		it('removes the new effect and logs nothing', () => {
 			const removed = removeEffect(conflicting(), 'b');
 			expect(removed.effects.map((e) => e.id)).toEqual(['a']);
@@ -1536,7 +1536,7 @@ describe('focus conflict', () => {
 		});
 	});
 
-	describe('different characters', () => {
+	describe('ignore', () => {
 		it('keeps both and logs the new start', () => {
 			const accepted = acceptFocusConflict(conflicting(), 'b');
 			expect(accepted.effects.map((e) => e.remaining)).toEqual([null, null]);
@@ -1735,7 +1735,7 @@ describe('editEffect', () => {
 			expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 2 }]);
 			expect(dueFocusChecks(after.effects)).toEqual([]);
 			expect(lastNote(after)).toEqual(
-				autoNote(3, 'Effect changed: Alice focuses on: Bless → Bless (2 rounds)')
+				autoNote(4, 'Effect changed: Alice focuses on: Bless → Bless (2 rounds)')
 			);
 		});
 
@@ -1744,7 +1744,7 @@ describe('editEffect', () => {
 			const after = edit(due, 'a', 'Shield', 'Alice');
 			expect(find(after, 'a').focus).toEqual(find(due, 'a').focus);
 			expect(lastNote(after)).toEqual(
-				autoNote(3, 'Effect changed: Alice focuses on: Bless → Alice focuses on: Shield')
+				autoNote(4, 'Effect changed: Alice focuses on: Bless → Alice focuses on: Shield')
 			);
 		});
 
@@ -1830,14 +1830,14 @@ describe('editEffect', () => {
 			expect(after.notes).toContainEqual(autoNote(1, 'Alice focuses on: Shield'));
 		});
 
-		it('forgets "different characters" when the character is edited', () => {
+		it('forgets "ignore" when the character is edited', () => {
 			const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
 			const accepted = acceptFocusConflict(open, 'b');
 			const after = edit(edit(accepted, 'b', 'Shield', 'Bob'), 'b', 'Shield', 'Alice');
 			expect(conflictIds(after)).toEqual([['b', ['a']]]);
 		});
 
-		it('keeps "different characters" when only the spell is edited', () => {
+		it('keeps "ignore" when only the spell is edited', () => {
 			const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
 			const after = edit(acceptFocusConflict(open, 'b'), 'b', 'Light', 'Alice');
 			expect(conflictIds(after)).toEqual([]);
