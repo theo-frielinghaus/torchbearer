@@ -11,7 +11,7 @@
 	import type { ModuleId } from '$lib/types';
 	import { pauseTorch, torchView } from '$lib/modules/torch/torch.svelte';
 	import TableEditor from '$lib/modules/encounters/TableEditor.svelte';
-	import { getExpiredEffects } from '$lib/modules/rounds/rounds';
+	import { getBannerEffects } from '$lib/modules/rounds/rounds';
 	import { effectiveDanger } from '$lib/danger';
 
 	let { children } = $props();
@@ -53,7 +53,7 @@
 	// where they happen; the encounter check lives in the RoundTracker.
 	const banners = $derived.by(() => {
 		const list: BannerItem[] = [];
-		const expired = getExpiredEffects(session.effects);
+		const expired = getBannerEffects(session.effects);
 		if (expired.length > 0) {
 			list.push({
 				key: 'effects',

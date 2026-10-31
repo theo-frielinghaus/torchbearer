@@ -8,13 +8,23 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { encounterView, rollNewEncounter } from '$lib/modules/encounters/encounters.svelte';
 	import { effectiveDanger } from '$lib/danger';
-	import { isEncounterCheckDue } from '$lib/modules/rounds/rounds';
+	import { dueFocusChecks, focusConflicts, isEncounterCheckDue } from '$lib/modules/rounds/rounds';
 	import { activeModules, visibleModule } from '$lib/settings';
 
 	const checkDue = $derived.by(() => {
 		const level = effectiveDanger(session, settings.modules);
 		return level !== null && isEncounterCheckDue(session.roundsSinceCheck, level);
 	});
+
+	const roundsBadge = $derived(
+		[
+			checkDue ? 'encounter check due' : '',
+			dueFocusChecks(session.effects).length > 0 ? 'focus check due' : '',
+			focusConflicts(session.effects).length > 0 ? 'focus conflict' : ''
+		]
+			.filter(Boolean)
+			.join(', ') || undefined
+	);
 
 	let selected = $state<ModuleId>('torch');
 	// The selected tab's module may have been switched off since.
@@ -28,7 +38,7 @@
 
 	const allTabs: { id: ModuleId; label: string; alert?: boolean; badge?: string }[] = $derived([
 		{ id: 'torch', label: 'Torch', alert: session.torch.burnedOut },
-		{ id: 'rounds', label: 'Rounds', badge: checkDue ? 'encounter check due' : undefined },
+		{ id: 'rounds', label: 'Rounds', badge: roundsBadge },
 		{ id: 'encounters', label: 'Encounters' }
 	]);
 	const tabs = $derived(allTabs.filter((tab) => settings.modules[tab.id]));

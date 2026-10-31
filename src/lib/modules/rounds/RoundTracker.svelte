@@ -6,14 +6,20 @@
 	import EffectList from './EffectList.svelte';
 	import { ENCOUNTER_CHECK_INTERVAL, formatNotes, isEncounterCheckDue } from './rounds';
 	import {
+		acceptFocusConflict,
 		advanceRound,
 		changeCombatMode,
 		changeDangerLevel,
+		changeEffect,
 		endEffect,
+		failFocus,
+		keepNewFocus,
 		noteEncounterChanges,
 		noteBearerChanges,
 		noteLightMishaps,
 		noteTorchChanges,
+		passFocus,
+		restoreFocus,
 		rollCheck,
 		skipCheck,
 		startEffect,
@@ -199,7 +205,18 @@
 		{/if}
 	</div>
 
-	<EffectList effects={session.effects} onadd={startEffect} onremove={endEffect} />
+	<EffectList
+		effects={session.effects}
+		round={session.round}
+		onadd={startEffect}
+		onedit={changeEffect}
+		onremove={endEffect}
+		onpass={passFocus}
+		onfail={failFocus}
+		onrestore={restoreFocus}
+		onkeepnew={keepNewFocus}
+		onaccept={acceptFocusConflict}
+	/>
 
 	<div class="flex flex-col gap-3">
 		<h3 class="text-lg font-bold">Notes</h3>
