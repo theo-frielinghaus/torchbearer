@@ -1,6 +1,6 @@
 import { untrack } from 'svelte';
 import { roundsSnapshot, session, writeRounds } from '$lib/stores/session.svelte';
-import type { ConfirmedEncounter, DangerLevel, RoundState } from '$lib/types';
+import type { ConfirmedEncounter, DangerLevel, RolledLightMishap, RoundState } from '$lib/types';
 import * as logic from './rounds';
 
 /** Runs a transition on the RoundTracker's fields of the session. */
@@ -66,7 +66,31 @@ export function noteTorchChanges(): void {
 	const wasBurnedOut = lastBurnedOut;
 	lastBurnedOut = isBurnedOut;
 	// Untracked, so the effect depends on burnedOut only, not on the whole session.
-	untrack(() => apply((state) => logic.noteTorchChange(state, wasBurnedOut, isBurnedOut)));
+	untrack(() =>
+		apply((state) => logic.noteTorchChange(state, wasBurnedOut, isBurnedOut, session.torch.holder))
+	);
+}
+
+let lastMishap: RolledLightMishap | null = $state.snapshot(session.torch.lastMishap);
+
+/** Run inside an $effect: notes a light mishap being rolled. */
+export function noteLightMishaps(): void {
+	const current = $state.snapshot(session.torch.lastMishap);
+	const previous = lastMishap;
+	lastMishap = current;
+	// Untracked, so the effect depends on the mishap only, not on the whole session.
+	untrack(() => apply((state) => logic.noteLightMishap(state, previous, current)));
+}
+
+let lastHolder = session.torch.holder;
+
+/** Run inside an $effect: notes the torch being passed on. */
+export function noteHolderChanges(): void {
+	const current = session.torch.holder;
+	const previous = lastHolder;
+	lastHolder = current;
+	// Untracked, so the effect depends on the holder only, not on the whole session.
+	untrack(() => apply((state) => logic.noteHolderChange(state, previous, current)));
 }
 
 let lastEncounter: ConfirmedEncounter | null = $state.snapshot(session.encounter);
