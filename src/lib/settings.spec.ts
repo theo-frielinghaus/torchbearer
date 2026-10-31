@@ -13,7 +13,8 @@ import {
 } from './settings';
 
 const settings = (torch: boolean, rounds: boolean, encounters: boolean): Settings => ({
-	modules: { torch, rounds, encounters }
+	modules: { torch, rounds, encounters },
+	keepScreenOn: true
 });
 
 const allOn = settings(true, true, true);
@@ -80,6 +81,22 @@ describe('serializeSettings / parseSettings', () => {
 	// At least one module stays on, also when the stored data says otherwise.
 	it('turns every module on when none is stored as on', () => {
 		expect(parseSettings(serializeSettings(settings(false, false, false)))).toEqual(allOn);
+	});
+
+	it('round-trips keepScreenOn switched off', () => {
+		const stored = { ...torchOnly, keepScreenOn: false };
+		expect(parseSettings(serializeSettings(stored))).toEqual(stored);
+	});
+
+	// Settings stored before this field existed still keep their module choices.
+	it('turns a missing keepScreenOn on and keeps the modules', () => {
+		const raw = JSON.stringify({ version: 1, modules: torchOnly.modules });
+		expect(parseSettings(raw)).toEqual(torchOnly);
+	});
+
+	it.each([1, 0, 'false', null])('turns keepScreenOn stored as %j on', (value) => {
+		const raw = JSON.stringify({ version: 1, modules: torchOnly.modules, keepScreenOn: value });
+		expect(parseSettings(raw)).toEqual(torchOnly);
 	});
 });
 
