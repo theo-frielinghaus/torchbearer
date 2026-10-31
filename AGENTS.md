@@ -11,8 +11,8 @@ This is not a campaign manager. All data lives only for the current session.
   server-side logic.
 - **No persistence beyond the session.** Data loss is explicitly accepted. No
   IndexedDB, no sync, no recovery after reload. `localStorage` is used only for
-  settings (active modules, timer defaults) and encounter tables (including
-  their `used` flags), never for session data. The service worker's cache holds
+  settings (active modules, timer defaults, keep screen on) and encounter
+  tables (including their `used` flags), never for session data. The service worker's cache holds
   only the app's own files (see [PWA](#pwa)).
 - **Usable at the table.** Mostly used on a phone, often one-handed, often under
   time pressure. Large touch targets, high contrast, no nested menus for
@@ -43,7 +43,7 @@ src/
   service-worker.ts       caches the app for offline use
   routes/
     +layout.ts            ssr = false, prerender = false
-    +layout.svelte        status bar, banners
+    +layout.svelte        status bar, banners, settings modal, wake lock
     +page.svelte          active module columns, tab bar
   lib/
     stores/
@@ -69,7 +69,8 @@ src/
         TableEditor.svelte    the table editor in the settings modal
     components/           components shared by several modules
     danger.ts             effective danger level
-    settings.ts           active modules: parsing, toggling, visible tab
+    settings.ts           settings: parsing, toggling modules, visible tab
+    wake-lock.svelte.ts   keeps the screen on while the app is visible
     dice.ts               dice logic
     dice.fixtures.ts      fake random sources for any spec
     labels.ts             display labels shared by modules and components
@@ -499,6 +500,30 @@ setting, stored in `localStorage`; the logic lives in `lib/settings.ts`.
 - When the visible tab's module is switched off, the first module still on
   (order: torch, rounds, encounters) takes its place.
 
+## Keep screen on
+
+A phone that sleeps mid-session is a problem at the table, so the app keeps
+the screen on with the Screen Wake Lock API. This belongs to the app as a
+whole: `lib/wake-lock.svelte.ts`, started from `+layout.svelte`. It touches
+neither the session nor the modules, and it has no spec: it is browser API
+calls, checked by hand on a phone.
+
+- "Keep screen on" is a setting, on by default, between the module toggles and
+  the table editor. Stored as anything but a boolean, or missing, it is on.
+- The lock is wanted whenever the setting is on and the app is visible,
+  whichever modules are on and whatever the torch does.
+- It is requested on load, when the app becomes visible again (browsers
+  release it when hidden) and when the setting is switched on. Switching the
+  setting off releases it at once.
+- A refused or dropped lock (e.g. low battery) is silent and the setting stays
+  on: it shows what the GM wants, not whether a lock is held. The next
+  visibility change or switch of the setting tries again. No timer, no retry
+  loop.
+- Without the API the toggle is disabled and unchecked, with the hint "Not
+  available in this browser". The stored value stays as it is.
+- Native API only, no fallback such as a hidden looping video.
+- Nothing shows in the play area: no banner, no status bar field.
+
 ## Encounter tables
 
 A single value and a range are the same data shape: a single entry is
@@ -639,9 +664,9 @@ What is in `localStorage` outlives an app update, so its format is versioned.
 A format change that old data cannot be read in is a breaking change (see the
 README).
 
-- Settings are stored as `{ version: 1, modules }`, encounter tables as
-  `{ version: 1, tables }`. `version` is the format version of that data.
-  Each has its own, they change independently.
+- Settings are stored as `{ version: 1, modules, keepScreenOn }`, encounter
+  tables as `{ version: 1, tables }`. `version` is the format version of that
+  data. Each has its own, they change independently.
 - The format version is not the app version. It is an integer that only goes
   up when the stored shape changes in a way the previous code cannot read. A
   field that can be left out with a default needs no new format version, and
@@ -804,7 +829,7 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 Do not prepare for these, do not design around them, do not leave TODOs for
 them: TreasureRoller, CombatTracker, ExpTracker, multi-device sync, user
-accounts, Screen Wake Lock.
+accounts, Screen Wake Lock, PWA/offline support.
 
 "Own table (roll only)" for the EncounterGenerator is planned but not now: a
 choice in the table picker for GMs using a handwritten or published table. It
