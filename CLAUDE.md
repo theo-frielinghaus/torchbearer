@@ -46,6 +46,7 @@ src/
       settings.svelte.ts  persisted settings
     modules/
       torch/
+        light-mishaps.ts      the Light Mishaps table and rolling on it
       rounds/
       encounters/
         encounter.ts          one rolled or confirmed encounter: Shadowdark
@@ -104,7 +105,8 @@ This is the most important rule in the project. Every module can be switched off
 in the settings and must work without the others.
 
 **TorchTimer** owns: `torch` (countdown, pause, reset, adjust, mode: 60 min /
-blitz 30 min, and whether the torch is out). It never writes the danger level.
+blitz 30 min, whether the torch is out, who holds it, and the light mishap
+roll). It never writes the danger level.
 While the torch is out, the effective danger level is `'deadly'` (see
 [Danger level](#danger-level)), whether or not the RoundTracker is active.
 
@@ -145,7 +147,16 @@ export interface TorchState {
 	mode: TorchMode;
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
-	burnedOut: boolean; // set on expiry, cleared when a new torch is lit
+	burnedOut: boolean; // set on expiry or when put out, cleared when a torch is lit
+	holder: string; // who holds the torch, '' when nobody is set
+	lastMishap: RolledLightMishap | null; // until the next roll, a reset or the torch going out
+}
+
+export interface RolledLightMishap {
+	id: string; // tells two identical rolls in a row apart
+	roll: number; // d6
+	logText: string; // carried here because the RoundTracker cannot read the torch's table
+	holder: string; // at the time of the roll
 }
 
 export interface Effect {
@@ -225,9 +236,11 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
 - `burnedOut` makes "expired" readable without a clock. Other modules read
   `burnedOut`, never `endsAt`.
   - The tick sets it on expiry and never clears it.
+  - "Put torch out" sets it, see [Light mishaps](#light-mishaps).
   - Reset ("New torch") keeps it: it stays dark until the new torch is lit.
-  - Lighting a torch (start from idle) clears it. Pausing never sets it, and
-    a session that has never had a torch lit is not dark.
+  - Lighting a torch (start from idle, or relighting one that was put out)
+    clears it. Pausing never sets it, and a session that has never had a torch
+    lit is not dark.
 - Adjusting adds or subtracts time on a running or paused torch. It is a meta
   correction by the GM (e.g. forgot to pause), not an in-game effect: there is
   no in-game way to restore a torch.
@@ -236,6 +249,34 @@ it. A base level set to `'deadly'` by hand stays deadly whatever the torch does.
   - Reaching 0 by subtracting pauses the torch at 0 instead of expiring it, so
     an accidental tap can be undone by adding time back.
   - Idle and expired torches cannot be adjusted.
+
+### Light mishaps
+
+The Light Mishaps table (Shadowdark core rulebook p. 110) is a d6 table in
+`modules/torch/light-mishaps.ts`: Dud, Fire, Air, Water, Earth, Spark. Each entry
+has a `gmText` shown to the GM and a `logText` written to the notes.
+
+- The app never rolls by itself. "Light mishap" shows only while the torch is
+  running or paused and not dark.
+- A roll only reports. Some results only threaten the torch, so whether it goes
+  out is the GM's call: every result, Dud included, shows a "Put torch out"
+  button.
+- A result stays until the next roll, a reset or the torch going out. Only the
+  latest roll is stored, so a roll replaced or cleared while the RoundTracker
+  is off never reaches the notes.
+- "Put torch out" makes the torch dark but keeps it paused with its remaining
+  time. "Relight" burns on from there, "New torch" replaces it, and it can
+  still be adjusted.
+
+### Torch holder
+
+- `holder` is free text from the "Torch holder" field, shown in every torch
+  state. It is written when the field loses focus or on Enter, so the session
+  never sees half a name.
+- It survives "Reset", "New torch" and "Reset rounds", because the same person
+  usually lights the next torch. A reload clears it.
+- A roll stores the holder at that moment, so a note added later names the
+  right person.
 
 ### Encounter check
 
@@ -325,12 +366,17 @@ the same, but also wipe the torch and the encounter, and is not obvious.
 - The RoundTracker adds a note of its own (`kind: 'auto'`) for: a new effect,
   an effect reaching 0, a manual change of the base danger level, an encounter
   check rolling an encounter, combat mode starting and ending, the torch going
-  out, the torch being relit after darkness, an encounter being confirmed,
-  its attitude changing through the reaction modifier, and an encounter being
-  over. Notes the GM writes are `kind: 'gm'`.
+  out, the torch being relit after darkness, a light mishap, the torch being
+  passed to someone, an encounter being confirmed, its attitude changing
+  through the reaction modifier, and an encounter being over. Notes the GM
+  writes are `kind: 'gm'`.
 - The TorchTimer never writes notes. The RoundTracker watches
-  `torch.burnedOut` and writes the torch notes itself, so "relit" only means
-  the end of darkness.
+  `torch.burnedOut`, `torch.lastMishap` and `torch.holder` and writes the torch
+  notes itself, so "relit" only means the end of darkness.
+- Torch going out, relit and light mishap notes end with
+  `(torch holder: Mira)`, left out when nobody is set. A first or different
+  name notes `Torch passed to Mira`, a typo fix included. Clearing the field
+  adds no note.
 - The EncounterGenerator never writes notes either. The RoundTracker watches
   `encounter` and writes the encounter notes itself, tagged with
   `encounterId`.
