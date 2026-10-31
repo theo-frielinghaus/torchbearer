@@ -3,25 +3,40 @@ import type {
 	ConfirmedEncounter,
 	DangerLevel,
 	Effect,
+	FocusState,
 	Note,
 	RolledLightMishap,
 	SessionState
 } from '$lib/types';
+import { counting, fixed, landOn } from '$lib/dice.fixtures';
+import type { RandomSource } from '$lib/dice';
 import {
 	EFFECT_LIMIT,
 	ENCOUNTER_CHECK_INTERVAL,
+	acceptFocusConflict,
 	addEffect,
+	addEffectFromInput,
 	addNote,
+	canRestoreFocus,
+	dueFocusChecks,
+	durationInput,
+	editEffect,
+	failFocusCheck,
+	focusConflicts,
 	formatNotes,
+	getBannerEffects,
 	getExpiredEffects,
 	isEncounterCheckDue,
+	keepNewFocus,
 	nextRound,
 	noteEncounterChange,
 	noteBearerChange,
 	noteLightMishap,
 	noteTorchChange,
+	passFocusCheck,
 	removeEffect,
 	resetRounds,
+	restoreFocus,
 	rollEncounterCheck,
 	setBaseDangerLevel,
 	setCombatMode,
@@ -1109,5 +1124,830 @@ describe('resetRounds', () => {
 		const b = resetRounds(played());
 		expect(a).not.toBe(b);
 		expect(a.notes).not.toBe(b.notes);
+	});
+});
+
+const focusEffect = (
+	id: string,
+	caster: string,
+	name: string,
+	focus: Partial<FocusState> = {}
+): Effect => ({
+	id,
+	name,
+	remaining: null,
+	focus: {
+		caster,
+		checkDue: false,
+		missedChecks: 0,
+		conflict: 'none',
+		startLogged: true,
+		...focus
+	}
+});
+
+const textEffect = (id: string, name: string, durationText: string): Effect => ({
+	id,
+	name,
+	remaining: null,
+	durationText
+});
+
+const lostFocusNote = (round: number, text: string, effectId: string): Note => ({
+	round,
+	text,
+	kind: 'auto',
+	effectId
+});
+
+const enter = (
+	s: RoundState,
+	id: string,
+	name: string,
+	input: string,
+	random: RandomSource = fixed(0)
+): RoundState => addEffectFromInput(s, id, name, input, random);
+
+const edit = (
+	s: RoundState,
+	id: string,
+	name: string,
+	input: string,
+	random: RandomSource = fixed(0)
+): RoundState => editEffect(s, id, name, input, random);
+
+const find = (s: RoundState, id: string): Effect => {
+	const found = s.effects.find((e) => e.id === id);
+	if (!found) throw new Error(`no effect ${id}`);
+	return found;
+};
+
+describe('addEffectFromInput', () => {
+	it('adds a number as rounds', () => {
+		const after = enter(state({ round: 2 }), 'a', '  Bless ', '3');
+		expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 3 }]);
+		expect(after.notes).toEqual([autoNote(2, 'Effect started: Bless (3 rounds)')]);
+	});
+
+	it('adds an empty duration as 1 round', () => {
+		const after = enter(state(), 'a', 'Bless', '');
+		expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 1 }]);
+		expect(after.notes).toEqual([autoNote(1, 'Effect started: Bless (1 round)')]);
+	});
+
+	describe('dice', () => {
+		it('stores only the rolled rounds and logs the notation with them', () => {
+			const after = enter(state(), 'a', 'Bless', '1d6', fixed(landOn(4, 6)));
+			expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 4 }]);
+			expect(after.notes).toEqual([autoNote(1, 'Effect started: Bless (1d6: 4 rounds)')]);
+		});
+
+		it('uses the singular for a roll of 1', () => {
+			const after = enter(state(), 'a', 'Bless', '1d6', fixed(landOn(1, 6)));
+			expect(after.notes).toEqual([autoNote(1, 'Effect started: Bless (1d6: 1 round)')]);
+		});
+	});
+
+	describe('free text', () => {
+		it('adds an effect without a round limit that shows the text as typed', () => {
+			const after = enter(state(), 'a', 'Curse', ' 2 days ');
+			expect(after.effects).toEqual([textEffect('a', 'Curse', '2 days')]);
+			expect(after.notes).toEqual([autoNote(1, 'Effect started: Curse (2 days)')]);
+		});
+
+		it('never counts down or expires', () => {
+			const after = repeat(enter(state(), 'a', 'Curse', '2 days'), 5, nextRound);
+			expect(after.effects).toEqual([textEffect('a', 'Curse', '2 days')]);
+			expect(after.notes).toEqual([autoNote(1, 'Effect started: Curse (2 days)')]);
+		});
+	});
+
+	describe('0 rounds', () => {
+		it('adds an effect that is expired right away and notes both', () => {
+			const after = enter(state({ round: 2 }), 'a', 'Bless', '0');
+			expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 0 }]);
+			expect(getExpiredEffects(after.effects)).toEqual(after.effects);
+			expect(after.notes).toEqual([
+				autoNote(2, 'Effect started: Bless (0 rounds)'),
+				autoNote(2, 'Effect expired: Bless')
+			]);
+		});
+
+		it('shows in the banner and is gone on the next round change', () => {
+			const after = enter(state(), 'a', 'Bless', '0');
+			expect(getBannerEffects(after.effects)).toEqual(after.effects);
+			expect(nextRound(after).effects).toEqual([]);
+		});
+	});
+
+	describe('focus', () => {
+		it('adds a focus effect without a round limit', () => {
+			const after = enter(state({ round: 2 }), 'a', '  Bless ', ' Alice ');
+			expect(after.effects).toEqual([focusEffect('a', 'Alice', 'Bless')]);
+			expect(after.notes).toEqual([autoNote(2, 'Alice focuses on: Bless')]);
+		});
+	});
+
+	it.each(['', '3', '1d6', '2 days', 'Alice'])(
+		'does nothing for an empty name with the duration %j',
+		(input) => {
+			const s = state();
+			expect(enter(s, 'a', '   ', input)).toBe(s);
+		}
+	);
+
+	it('does not mutate the input', () => {
+		const before = state({ effects: [effect('a', 2)] });
+		const copy = structuredClone(before);
+		enter(before, 'b', 'Bless', 'Alice');
+		expect(before).toEqual(copy);
+	});
+});
+
+describe('focus check', () => {
+	const started = () => enter(state(), 'a', 'Bless', 'Alice');
+
+	it('is not due in the round the focus started', () => {
+		expect(dueFocusChecks(started().effects)).toEqual([]);
+	});
+
+	it('is due from the next round on', () => {
+		const after = nextRound(started());
+		expect(dueFocusChecks(after.effects).map((e) => e.id)).toEqual(['a']);
+	});
+
+	it('is also due during combat mode', () => {
+		const after = nextRound(setCombatMode(started(), true));
+		expect(dueFocusChecks(after.effects).map((e) => e.id)).toEqual(['a']);
+	});
+
+	it('gives every running focus its own check', () => {
+		const after = nextRound(enter(started(), 'b', 'Shield', 'Bob'));
+		expect(dueFocusChecks(after.effects).map((e) => e.id)).toEqual(['a', 'b']);
+	});
+
+	describe('passed', () => {
+		it('keeps the effect and is due again next round, without a note', () => {
+			const due = nextRound(started());
+			const passed = passFocusCheck(due, 'a');
+			expect(find(passed, 'a').remaining).toBeNull();
+			expect(dueFocusChecks(passed.effects)).toEqual([]);
+			expect(passed.notes).toEqual(due.notes);
+			expect(dueFocusChecks(nextRound(passed).effects).map((e) => e.id)).toEqual(['a']);
+		});
+
+		it('does nothing when no check is due', () => {
+			const s = started();
+			expect(passFocusCheck(s, 'a')).toBe(s);
+		});
+	});
+
+	describe('failed', () => {
+		const due = () => nextRound(started());
+
+		it('marks the effect expired for the rest of the round and notes it', () => {
+			const failed = failFocusCheck(due(), 'a');
+			expect(find(failed, 'a').remaining).toBe(0);
+			expect(getExpiredEffects(failed.effects).map((e) => e.id)).toEqual(['a']);
+			expect(dueFocusChecks(failed.effects)).toEqual([]);
+			expect(failed.notes).toEqual([
+				autoNote(1, 'Alice focuses on: Bless'),
+				lostFocusNote(2, 'Alice lost focus on: Bless', 'a')
+			]);
+		});
+
+		it('raises no banner: the GM just tapped it right there', () => {
+			expect(getBannerEffects(failFocusCheck(due(), 'a').effects)).toEqual([]);
+		});
+
+		it('removes the effect on the next round change, keeping the note', () => {
+			const failed = failFocusCheck(due(), 'a');
+			const after = nextRound(failed);
+			expect(after.effects).toEqual([]);
+			expect(after.notes).toEqual(failed.notes);
+		});
+
+		it('does nothing for an effect that is not a running focus', () => {
+			const s = state({ effects: [effect('b', 2)] });
+			expect(failFocusCheck(s, 'b')).toBe(s);
+			const failed = failFocusCheck(due(), 'a');
+			expect(failFocusCheck(failed, 'a')).toBe(failed);
+		});
+	});
+
+	describe('restored after a mis-tap', () => {
+		const failed = () => failFocusCheck(repeat(started(), 3, nextRound), 'a');
+
+		it('runs again with the check due and the missed count it had', () => {
+			const restored = restoreFocus(failed(), 'a');
+			expect(find(restored, 'a').remaining).toBeNull();
+			expect(dueFocusChecks(restored.effects).map((e) => e.id)).toEqual(['a']);
+			expect(find(restored, 'a').focus?.missedChecks).toBe(2);
+		});
+
+		it('takes the "lost focus" note out of the log', () => {
+			expect(restoreFocus(failed(), 'a').notes).toEqual([autoNote(1, 'Alice focuses on: Bless')]);
+		});
+
+		it('is not offered while the same character has another running focus', () => {
+			const s = enter(failed(), 'b', 'Shield', 'Alice');
+			expect(canRestoreFocus(s.effects, 'a')).toBe(false);
+			expect(restoreFocus(s, 'a')).toBe(s);
+		});
+
+		it('is offered otherwise, but only for a focus that failed', () => {
+			expect(canRestoreFocus(failed().effects, 'a')).toBe(true);
+			expect(canRestoreFocus(started().effects, 'a')).toBe(false);
+			expect(canRestoreFocus([effect('b', 0)], 'b')).toBe(false);
+		});
+	});
+
+	describe('missed', () => {
+		const missed = (s: RoundState) => find(s, 'a').focus?.missedChecks;
+
+		it('counts nothing for the first check becoming due', () => {
+			expect(missed(nextRound(started()))).toBe(0);
+		});
+
+		it('counts each round that starts with the check still unanswered', () => {
+			expect(missed(repeat(started(), 2, nextRound))).toBe(1);
+			expect(missed(repeat(started(), 4, nextRound))).toBe(3);
+		});
+
+		it('stays one due check, not one per round', () => {
+			const after = repeat(started(), 4, nextRound);
+			expect(dueFocusChecks(after.effects).map((e) => e.id)).toEqual(['a']);
+		});
+
+		it('resets when the check is answered', () => {
+			const passed = passFocusCheck(repeat(started(), 3, nextRound), 'a');
+			expect(missed(passed)).toBe(0);
+			expect(missed(nextRound(passed))).toBe(0);
+		});
+
+		it('writes no notes', () => {
+			expect(repeat(started(), 4, nextRound).notes).toEqual(started().notes);
+		});
+	});
+
+	it('undo restores the check as it was at the end of the previous round', () => {
+		const r2 = passFocusCheck(nextRound(started()), 'a');
+		const r3 = nextRound(r2);
+		expect(undo(r3)).toEqual(r2);
+		expect(dueFocusChecks(undo(r3).effects)).toEqual([]);
+	});
+});
+
+// One character can only focus on one spell. A second focus for the same name
+// is either a mistake or replaces the first, and only the GM can tell which.
+describe('focus conflict', () => {
+	const conflicting = (round = 1) =>
+		enter(enter(state({ round }), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'alice!');
+	const blessNote = (round = 1) => autoNote(round, 'Alice focuses on: Bless');
+
+	const conflictIds = (s: RoundState) =>
+		focusConflicts(s.effects).map(({ effect: e, matches }) => [e.id, matches.map((m) => m.id)]);
+
+	describe('detection', () => {
+		it('flags the new effect and names the one it matches', () => {
+			expect(conflictIds(conflicting())).toEqual([['b', ['a']]]);
+		});
+
+		it('tolerates one typo', () => {
+			const s = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alcie');
+			expect(conflictIds(s)).toEqual([['b', ['a']]]);
+		});
+
+		it('keeps the name as typed on both effects', () => {
+			const s = conflicting();
+			expect(find(s, 'a').focus?.caster).toBe('Alice');
+			expect(find(s, 'b').focus?.caster).toBe('alice!');
+		});
+
+		it('ignores another character, even on the same spell', () => {
+			const s = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Bless', 'Bob');
+			expect(conflictIds(s)).toEqual([]);
+			expect(s.notes).toEqual([blessNote(), autoNote(1, 'Bob focuses on: Bless')]);
+		});
+
+		it('ignores effects that are not a focus', () => {
+			const s = enter(state({ effects: [effect('x', 3)] }), 'a', 'Alice', 'Alice');
+			expect(conflictIds(s)).toEqual([]);
+		});
+
+		it('ignores a focus that has already failed', () => {
+			const failed = failFocusCheck(enter(state(), 'a', 'Bless', 'Alice'), 'a');
+			const s = enter(failed, 'b', 'Shield', 'Alice');
+			expect(conflictIds(s)).toEqual([]);
+			expect(s.notes.at(-1)).toEqual(autoNote(1, 'Alice focuses on: Shield'));
+		});
+
+		it('names every match of a third focus', () => {
+			const accepted = acceptFocusConflict(conflicting(), 'b');
+			const s = enter(accepted, 'c', 'Light', 'Alice');
+			expect(conflictIds(s)).toEqual([['c', ['a', 'b']]]);
+		});
+	});
+
+	describe('while open', () => {
+		it('does not log the start of the new effect', () => {
+			expect(conflicting().notes).toEqual([blessNote()]);
+		});
+
+		it('does not block the next round and stays open', () => {
+			const after = repeat(conflicting(), 3, nextRound);
+			expect(after.round).toBe(4);
+			expect(conflictIds(after)).toEqual([['b', ['a']]]);
+			expect(after.notes).toEqual([blessNote()]);
+		});
+
+		it('shows no focus check for either effect and counts none as missed', () => {
+			const after = repeat(conflicting(), 3, nextRound);
+			expect(dueFocusChecks(after.effects)).toEqual([]);
+			expect(find(after, 'a').focus?.missedChecks).toBe(0);
+			expect(find(after, 'b').focus?.missedChecks).toBe(0);
+		});
+
+		it('freezes a check that was already due on the old effect', () => {
+			const due = nextRound(enter(state(), 'a', 'Bless', 'Alice'));
+			const open = repeat(enter(due, 'b', 'Shield', 'Alice'), 2, nextRound);
+			expect(find(open, 'a').focus).toMatchObject({ checkDue: true, missedChecks: 0 });
+			expect(dueFocusChecks(open.effects)).toEqual([]);
+		});
+	});
+
+	describe('keep new', () => {
+		it('expires the old focus and logs its end, then the new start', () => {
+			const kept = keepNewFocus(conflicting(), 'b');
+			expect(find(kept, 'a').remaining).toBe(0);
+			expect(find(kept, 'b').remaining).toBeNull();
+			expect(conflictIds(kept)).toEqual([]);
+			expect(kept.notes).toEqual([
+				blessNote(),
+				lostFocusNote(1, 'Alice lost focus on: Bless', 'a'),
+				autoNote(1, 'alice! focuses on: Shield')
+			]);
+		});
+
+		it('raises no banner for the old focus', () => {
+			expect(getBannerEffects(keepNewFocus(conflicting(), 'b').effects)).toEqual([]);
+		});
+
+		it('logs in the round it was resolved, not the round it was entered', () => {
+			const kept = keepNewFocus(repeat(conflicting(), 2, nextRound), 'b');
+			expect(kept.notes.at(-1)).toEqual(autoNote(3, 'alice! focuses on: Shield'));
+		});
+
+		it('makes the first check of the new effect due the following round', () => {
+			const kept = keepNewFocus(repeat(conflicting(), 2, nextRound), 'b');
+			expect(dueFocusChecks(kept.effects)).toEqual([]);
+			expect(dueFocusChecks(nextRound(kept).effects).map((e) => e.id)).toEqual(['b']);
+		});
+
+		it('ends every match', () => {
+			const three = enter(acceptFocusConflict(conflicting(), 'b'), 'c', 'Light', 'Alice');
+			const kept = keepNewFocus(three, 'c');
+			expect(getExpiredEffects(kept.effects).map((e) => e.id)).toEqual(['a', 'b']);
+			expect(find(kept, 'c').remaining).toBeNull();
+		});
+
+		it('does not offer to bring the old focus back', () => {
+			expect(canRestoreFocus(keepNewFocus(conflicting(), 'b').effects, 'a')).toBe(false);
+		});
+
+		it('does nothing without an open conflict on that effect', () => {
+			const s = conflicting();
+			expect(keepNewFocus(s, 'a')).toBe(s);
+		});
+	});
+
+	describe('remove new', () => {
+		it('removes the new effect and logs nothing', () => {
+			const removed = removeEffect(conflicting(), 'b');
+			expect(removed.effects.map((e) => e.id)).toEqual(['a']);
+			expect(conflictIds(removed)).toEqual([]);
+			expect(removed.notes).toEqual([blessNote()]);
+		});
+
+		it('gives the old focus its frozen check back', () => {
+			const due = nextRound(enter(state(), 'a', 'Bless', 'Alice'));
+			const removed = removeEffect(enter(due, 'b', 'Shield', 'Alice'), 'b');
+			expect(dueFocusChecks(removed.effects).map((e) => e.id)).toEqual(['a']);
+		});
+	});
+
+	describe('different characters', () => {
+		it('keeps both and logs the new start', () => {
+			const accepted = acceptFocusConflict(conflicting(), 'b');
+			expect(accepted.effects.map((e) => e.remaining)).toEqual([null, null]);
+			expect(conflictIds(accepted)).toEqual([]);
+			expect(accepted.notes).toEqual([blessNote(), autoNote(1, 'alice! focuses on: Shield')]);
+		});
+
+		it('does not warn again on later rounds', () => {
+			const after = repeat(acceptFocusConflict(conflicting(), 'b'), 2, nextRound);
+			expect(conflictIds(after)).toEqual([]);
+		});
+
+		it('gives both their checks: the old as it was, the new from the following round', () => {
+			const due = nextRound(enter(state(), 'a', 'Bless', 'Alice'));
+			const accepted = acceptFocusConflict(enter(due, 'b', 'Shield', 'Alice'), 'b');
+			expect(dueFocusChecks(accepted.effects).map((e) => e.id)).toEqual(['a']);
+			expect(dueFocusChecks(nextRound(accepted).effects).map((e) => e.id)).toEqual(['a', 'b']);
+		});
+
+		it('does nothing without an open conflict on that effect', () => {
+			const s = conflicting();
+			expect(acceptFocusConflict(s, 'a')).toBe(s);
+		});
+	});
+
+	describe('ended another way', () => {
+		it('logs the new start when the old effect is removed', () => {
+			const removed = removeEffect(conflicting(), 'a');
+			expect(conflictIds(removed)).toEqual([]);
+			expect(removed.notes).toEqual([blessNote(), autoNote(1, 'alice! focuses on: Shield')]);
+		});
+
+		it('logs the new start when the old focus fails its check', () => {
+			const failed = failFocusCheck(conflicting(), 'a');
+			expect(conflictIds(failed)).toEqual([]);
+			expect(failed.notes).toEqual([
+				blessNote(),
+				lostFocusNote(1, 'Alice lost focus on: Bless', 'a'),
+				autoNote(1, 'alice! focuses on: Shield')
+			]);
+		});
+
+		it('stays open while another match is left', () => {
+			const three = enter(acceptFocusConflict(conflicting(), 'b'), 'c', 'Light', 'Alice');
+			const removed = removeEffect(three, 'a');
+			expect(conflictIds(removed)).toEqual([['c', ['b']]]);
+			expect(removed.notes).not.toContainEqual(autoNote(1, 'Alice focuses on: Light'));
+		});
+	});
+
+	it('undo brings an undone resolution back', () => {
+		const r2 = nextRound(conflicting());
+		const resolved = acceptFocusConflict(r2, 'b');
+		expect(conflictIds(undo(resolved))).toEqual([['b', ['a']]]);
+		expect(undo(resolved).notes).toEqual([blessNote()]);
+	});
+
+	it('does not mutate the input', () => {
+		const before = conflicting();
+		const copy = structuredClone(before);
+		keepNewFocus(before, 'b');
+		acceptFocusConflict(before, 'b');
+		removeEffect(before, 'a');
+		expect(before).toEqual(copy);
+	});
+});
+
+describe('editEffect', () => {
+	const bless = () => enter(state(), 'a', 'Bless', '3');
+	const lastNote = (s: RoundState) => s.notes.at(-1);
+
+	describe('rounds and text', () => {
+		it('changes the rounds and notes old and new', () => {
+			const after = edit(bless(), 'a', 'Bless', '5');
+			expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 5 }]);
+			expect(lastNote(after)).toEqual(autoNote(1, 'Effect changed: Bless (3 rounds → 5 rounds)'));
+		});
+
+		it('changes free text, e.g. after a time jump', () => {
+			const after = edit(enter(state(), 'a', 'Curse', '2 days'), 'a', 'Curse', '1 day');
+			expect(after.effects).toEqual([textEffect('a', 'Curse', '1 day')]);
+			expect(lastNote(after)).toEqual(autoNote(1, 'Effect changed: Curse (2 days → 1 day)'));
+		});
+
+		it('turns rounds into free text and back, without leftovers', () => {
+			const asText = edit(bless(), 'a', 'Bless', '2 days');
+			expect(asText.effects).toEqual([textEffect('a', 'Bless', '2 days')]);
+			const back = edit(asText, 'a', 'Bless', '3');
+			expect(back.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 3 }]);
+		});
+
+		it('changes the name and notes old and new', () => {
+			const after = edit(bless(), 'a', ' Blessing ', '3');
+			expect(after.effects).toEqual([{ id: 'a', name: 'Blessing', remaining: 3 }]);
+			expect(lastNote(after)).toEqual(
+				autoNote(1, 'Effect changed: Bless (3 rounds) → Blessing (3 rounds)')
+			);
+		});
+
+		it('writes one note for a change of both', () => {
+			const after = edit(bless(), 'a', 'Blessing', '2');
+			expect(after.notes).toEqual([
+				autoNote(1, 'Effect started: Bless (3 rounds)'),
+				autoNote(1, 'Effect changed: Bless (3 rounds) → Blessing (2 rounds)')
+			]);
+		});
+
+		it('rolls newly typed dice and notes the notation', () => {
+			const after = edit(bless(), 'a', 'Bless', '1d6', fixed(landOn(4, 6)));
+			expect(find(after, 'a').remaining).toBe(4);
+			expect(lastNote(after)).toEqual(
+				autoNote(1, 'Effect changed: Bless (3 rounds → 1d6: 4 rounds)')
+			);
+		});
+
+		it('reads an empty duration as 1 round', () => {
+			expect(find(edit(bless(), 'a', 'Bless', ''), 'a').remaining).toBe(1);
+		});
+
+		it('does not touch the order of the effects', () => {
+			const s = enter(bless(), 'b', 'Haste', '1');
+			expect(edit(s, 'a', 'Bless', '9').effects.map((e) => e.id)).toEqual(['a', 'b']);
+		});
+	});
+
+	describe('expiry', () => {
+		it('expires the effect on 0 like any other, with the usual note and banner', () => {
+			const after = edit(bless(), 'a', 'Bless', '0');
+			expect(getBannerEffects(after.effects).map((e) => e.id)).toEqual(['a']);
+			expect(after.notes).toEqual([
+				autoNote(1, 'Effect started: Bless (3 rounds)'),
+				autoNote(1, 'Effect changed: Bless (3 rounds → 0 rounds)'),
+				autoNote(1, 'Effect expired: Bless')
+			]);
+		});
+
+		it('revives an expired effect with a new duration, keeping the old note', () => {
+			const expired = nextRound(enter(state(), 'a', 'Bless', '1'));
+			const after = edit(expired, 'a', 'Bless', '2');
+			expect(find(after, 'a').remaining).toBe(2);
+			expect(after.notes).toEqual([
+				autoNote(1, 'Effect started: Bless (1 round)'),
+				autoNote(2, 'Effect expired: Bless'),
+				autoNote(2, 'Effect changed: Bless (0 rounds → 2 rounds)')
+			]);
+		});
+	});
+
+	describe('nothing to change', () => {
+		it('does nothing when the values stay the same', () => {
+			const s = bless();
+			expect(edit(s, 'a', ' Bless ', ' 3 ')).toBe(s);
+		});
+
+		it('does nothing for an empty name, so the editor stays open', () => {
+			const s = bless();
+			expect(edit(s, 'a', '   ', '5')).toBe(s);
+		});
+
+		it('does nothing for an unknown id', () => {
+			const s = bless();
+			expect(edit(s, 'x', 'Bless', '5')).toBe(s);
+		});
+
+		it.each([
+			['rounds', '3'],
+			['free text', '2 days'],
+			['a focus', 'Alice']
+		])('saving %s untouched changes nothing', (_, input) => {
+			const s = enter(state(), 'a', 'Bless', input);
+			expect(edit(s, 'a', 'Bless', durationInput(find(s, 'a')))).toBe(s);
+		});
+
+		it('does not reroll a rolled effect saved untouched', () => {
+			const s = enter(state(), 'a', 'Bless', '1d6', fixed(landOn(4, 6)));
+			const random = counting();
+			expect(edit(s, 'a', 'Bless', durationInput(find(s, 'a')), random)).toBe(s);
+			expect(random.calls).toBe(0);
+		});
+	});
+
+	describe('changing to and from focus', () => {
+		it('treats a new focus like a fresh one, first check next round', () => {
+			const after = edit(bless(), 'a', 'Bless', 'Alice');
+			expect(after.effects).toEqual([focusEffect('a', 'Alice', 'Bless')]);
+			expect(lastNote(after)).toEqual(
+				autoNote(1, 'Effect changed: Bless (3 rounds) → Alice focuses on: Bless')
+			);
+			expect(dueFocusChecks(after.effects)).toEqual([]);
+			expect(dueFocusChecks(nextRound(after).effects).map((e) => e.id)).toEqual(['a']);
+		});
+
+		it('drops the check and the missed count when it stops being a focus', () => {
+			const due = repeat(enter(state(), 'a', 'Bless', 'Alice'), 3, nextRound);
+			const after = edit(due, 'a', 'Bless', '2');
+			expect(after.effects).toEqual([{ id: 'a', name: 'Bless', remaining: 2 }]);
+			expect(dueFocusChecks(after.effects)).toEqual([]);
+			expect(lastNote(after)).toEqual(
+				autoNote(3, 'Effect changed: Alice focuses on: Bless → Bless (2 rounds)')
+			);
+		});
+
+		it('keeps check and missed count when only the spell changes', () => {
+			const due = repeat(enter(state(), 'a', 'Bless', 'Alice'), 3, nextRound);
+			const after = edit(due, 'a', 'Shield', 'Alice');
+			expect(find(after, 'a').focus).toEqual(find(due, 'a').focus);
+			expect(lastNote(after)).toEqual(
+				autoNote(3, 'Effect changed: Alice focuses on: Bless → Alice focuses on: Shield')
+			);
+		});
+
+		it('keeps check and missed count when only the character changes', () => {
+			const due = repeat(enter(state(), 'a', 'Bless', 'Alice'), 3, nextRound);
+			const after = edit(due, 'a', 'Bless', 'Bob');
+			expect(find(after, 'a').focus).toEqual({ ...find(due, 'a').focus, caster: 'Bob' });
+		});
+
+		it('leaves a failed focus expired when its character stays', () => {
+			const failed = failFocusCheck(enter(state(), 'a', 'Bless', 'Alice'), 'a');
+			expect(edit(failed, 'a', 'Bless', 'Alice')).toBe(failed);
+			expect(find(edit(failed, 'a', 'Shield', 'Alice'), 'a').remaining).toBe(0);
+		});
+
+		it('revives a failed focus with another character', () => {
+			const failed = failFocusCheck(enter(state(), 'a', 'Bless', 'Alice'), 'a');
+			expect(find(edit(failed, 'a', 'Bless', 'Bob'), 'a').remaining).toBeNull();
+		});
+	});
+
+	describe('focus conflicts', () => {
+		const conflictIds = (s: RoundState) =>
+			focusConflicts(s.effects).map(({ effect: e, matches }) => [e.id, matches.map((m) => m.id)]);
+
+		const two = () => enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Bob');
+
+		it('opens a conflict with the edited effect as the new one, even if it is older', () => {
+			const after = edit(two(), 'a', 'Bless', 'Bob');
+			expect(conflictIds(after)).toEqual([['a', ['b']]]);
+		});
+
+		it('writes the change note of an already logged effect right away', () => {
+			const after = edit(two(), 'a', 'Bless', 'Bob');
+			expect(lastNote(after)).toEqual(
+				autoNote(1, 'Effect changed: Alice focuses on: Bless → Bob focuses on: Bless')
+			);
+		});
+
+		it('writes no further note when that effect is then removed', () => {
+			const after = edit(two(), 'a', 'Bless', 'Bob');
+			expect(removeEffect(after, 'a').notes).toEqual(after.notes);
+		});
+
+		it('also opens a conflict when an effect becomes a focus', () => {
+			const s = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Haste', '3');
+			expect(conflictIds(edit(s, 'b', 'Haste', 'Alice'))).toEqual([['b', ['a']]]);
+		});
+
+		describe('on an effect not logged yet', () => {
+			const open = () => enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
+
+			it('writes no change note', () => {
+				const s = open();
+				expect(edit(s, 'b', 'Light', 'Alice').notes).toEqual(s.notes);
+			});
+
+			it('logs the start with the current values once resolved', () => {
+				const after = acceptFocusConflict(edit(open(), 'b', 'Light', 'Alice'), 'b');
+				expect(lastNote(after)).toEqual(autoNote(1, 'Alice focuses on: Light'));
+			});
+
+			it('closes the warning and logs the start when the match goes away', () => {
+				const after = edit(open(), 'b', 'Shield', 'Bob');
+				expect(conflictIds(after)).toEqual([]);
+				expect(after.notes).toEqual([
+					autoNote(1, 'Alice focuses on: Bless'),
+					autoNote(1, 'Bob focuses on: Shield')
+				]);
+			});
+
+			it('logs a regular start when it stops being a focus', () => {
+				const after = edit(open(), 'b', 'Shield', '3');
+				expect(conflictIds(after)).toEqual([]);
+				expect(lastNote(after)).toEqual(autoNote(1, 'Effect started: Shield (3 rounds)'));
+			});
+		});
+
+		it('closes the warning when the old effect changes its character', () => {
+			const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
+			const after = edit(open, 'a', 'Bless', 'Bob');
+			expect(conflictIds(after)).toEqual([]);
+			expect(after.notes).toContainEqual(autoNote(1, 'Alice focuses on: Shield'));
+		});
+
+		it('forgets "different characters" when the character is edited', () => {
+			const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
+			const accepted = acceptFocusConflict(open, 'b');
+			const after = edit(edit(accepted, 'b', 'Shield', 'Bob'), 'b', 'Shield', 'Alice');
+			expect(conflictIds(after)).toEqual([['b', ['a']]]);
+		});
+
+		it('keeps "different characters" when only the spell is edited', () => {
+			const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
+			const after = edit(acceptFocusConflict(open, 'b'), 'b', 'Light', 'Alice');
+			expect(conflictIds(after)).toEqual([]);
+		});
+	});
+
+	it('does not mutate the input', () => {
+		const before = bless();
+		const copy = structuredClone(before);
+		edit(before, 'a', 'Blessing', 'Alice');
+		expect(before).toEqual(copy);
+	});
+});
+
+// What the duration field of the editor starts with.
+describe('durationInput', () => {
+	it('is the rounds left, also for an expired effect', () => {
+		expect(durationInput(effect('a', 4))).toBe('4');
+		expect(durationInput(effect('a', 0))).toBe('0');
+	});
+
+	it('is the text as typed for free text', () => {
+		expect(durationInput(textEffect('a', 'Curse', '2 days'))).toBe('2 days');
+	});
+
+	it('is the character for a focus', () => {
+		expect(durationInput(focusEffect('a', 'Alice', 'Bless'))).toBe('Alice');
+	});
+});
+
+describe('visibleEffects with focus and free text', () => {
+	const ids = (effects: Effect[]) => effects.map((e) => e.id);
+	const focus = (id: string) => focusEffect(id, `Caster ${id}`, `Spell ${id}`);
+	const failed: Effect = { ...focusEffect('f', 'Alice', 'Bless'), remaining: 0 };
+
+	it('orders expired, focus, rounds, then free text', () => {
+		const effects = [
+			textEffect('t', 'Curse', '2 days'),
+			effect('r', 2),
+			focus('o'),
+			effect('x', 0)
+		];
+		expect(ids(visibleEffects(effects, true).shown)).toEqual(['x', 'o', 'r', 't']);
+	});
+
+	it('shows a failed focus with the expired effects', () => {
+		expect(ids(visibleEffects([focus('o'), failed], false).shown)).toEqual(['f', 'o']);
+	});
+
+	it('keeps the order added among free text effects and among focus effects', () => {
+		const effects = [
+			textEffect('t2', 'B', '1 day'),
+			focus('o2'),
+			textEffect('t1', 'A', '9 days'),
+			focus('o1')
+		];
+		expect(ids(visibleEffects(effects, true).shown)).toEqual(['o2', 'o1', 't2', 't1']);
+	});
+
+	it('puts the focus with the most missed checks first, equal ones in the order added', () => {
+		const missed = (id: string, missedChecks: number) =>
+			focusEffect(id, `Caster ${id}`, `Spell ${id}`, { missedChecks });
+		const effects = [missed('a', 0), missed('b', 2), missed('c', 1), missed('d', 2)];
+		expect(ids(visibleEffects(effects, true).shown)).toEqual(['b', 'd', 'c', 'a']);
+	});
+
+	it('always shows focus effects, without counting them towards the limit', () => {
+		const effects = [focus('o1'), focus('o2'), focus('o3'), focus('o4'), effect('a', 1)];
+		expect(visibleEffects(effects, false)).toEqual({ shown: effects, hidden: 0 });
+	});
+
+	it('counts free text towards the limit and hides it first', () => {
+		const effects = [
+			textEffect('t', 'Curse', '2 days'),
+			effect('a', 1),
+			effect('b', 2),
+			effect('c', 3)
+		];
+		const visible = visibleEffects(effects, false);
+		expect(ids(visible.shown)).toEqual(['a', 'b', 'c']);
+		expect(visible.hidden).toBe(1);
+	});
+});
+
+describe('dueFocusChecks order', () => {
+	it('puts the check missed most often first, equal ones in the order added', () => {
+		const due = (id: string, missedChecks: number) =>
+			focusEffect(id, `Caster ${id}`, `Spell ${id}`, { checkDue: true, missedChecks });
+		const effects = [due('a', 0), due('b', 2), due('c', 1), due('d', 2)];
+		expect(dueFocusChecks(effects).map((e) => e.id)).toEqual(['b', 'd', 'c', 'a']);
+	});
+});
+
+describe('getBannerEffects', () => {
+	it('returns the expired effects, keeping their order', () => {
+		const effects = [effect('a', 0), effect('b', 2), effect('c', 0)];
+		expect(getBannerEffects(effects)).toEqual([effect('a', 0), effect('c', 0)]);
+	});
+
+	it('leaves out running effects without a round limit', () => {
+		const effects = [textEffect('t', 'Curse', '2 days'), focusEffect('o', 'Alice', 'Bless')];
+		expect(getBannerEffects(effects)).toEqual([]);
+	});
+});
+
+describe('resetRounds with focus', () => {
+	it('clears focus effects and open conflicts', () => {
+		const open = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Alice');
+		const reset = resetRounds(open);
+		expect(reset.effects).toEqual([]);
+		expect(focusConflicts(reset.effects)).toEqual([]);
 	});
 });
