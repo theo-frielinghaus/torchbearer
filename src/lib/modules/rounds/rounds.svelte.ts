@@ -44,13 +44,37 @@ export function skipCheck(): void {
 	apply(logic.skipEncounterCheck);
 }
 
-export function startEffect(name: string, rounds: number): void {
+export function startEffect(name: string, duration: string): void {
 	const id = `effect-${nextEffectId++}`;
-	apply((state) => logic.addEffect(state, id, name, rounds));
+	apply((state) => logic.addEffectFromInput(state, id, name, duration, Math.random));
+}
+
+export function changeEffect(id: string, name: string, duration: string): void {
+	apply((state) => logic.editEffect(state, id, name, duration, Math.random));
 }
 
 export function endEffect(id: string): void {
 	apply((state) => logic.removeEffect(state, id));
+}
+
+export function passFocus(id: string): void {
+	apply((state) => logic.passFocusCheck(state, id));
+}
+
+export function failFocus(id: string): void {
+	apply((state) => logic.failFocusCheck(state, id));
+}
+
+export function restoreFocus(id: string): void {
+	apply((state) => logic.restoreFocus(state, id));
+}
+
+export function keepNewFocus(id: string): void {
+	apply((state) => logic.keepNewFocus(state, id));
+}
+
+export function acceptFocusConflict(id: string): void {
+	apply((state) => logic.acceptFocusConflict(state, id));
 }
 
 export function writeNote(text: string): void {

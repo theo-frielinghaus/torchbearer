@@ -18,10 +18,20 @@ export interface RolledLightMishap {
 	bearer: string; // at the time of the roll
 }
 
+export interface FocusState {
+	caster: string; // as typed
+	checkDue: boolean;
+	missedChecks: number; // rounds that started with the check unanswered
+	conflict: 'none' | 'open' | 'accepted'; // 'open' marks the new effect of a conflict
+	startLogged: boolean; // false while an open conflict holds back the start note
+}
+
 export interface Effect {
 	id: string;
 	name: string;
-	remaining: number; // rounds left
+	remaining: number | null; // rounds left, null for no round limit
+	durationText?: string; // free text duration, shown as typed
+	focus?: FocusState;
 }
 
 export interface Note {
@@ -29,6 +39,7 @@ export interface Note {
 	text: string;
 	kind: 'gm' | 'auto'; // written by the GM or added by the RoundTracker
 	encounterId?: string; // set on the RoundTracker's notes about an encounter
+	effectId?: string; // set on "lost focus" notes, so restoring a focus can remove them
 }
 
 export interface EncounterCheck {
