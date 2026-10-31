@@ -1,7 +1,14 @@
 import { rollDie, type RandomSource } from '$lib/dice';
 import { ACTIVITY_LABELS, ATTITUDE_LABELS, DISTANCE_LABELS } from '$lib/labels';
 import { createInitialSessionState } from '$lib/stores/initial-session';
-import type { ConfirmedEncounter, DangerLevel, Effect, Note, RoundState } from '$lib/types';
+import type {
+	ConfirmedEncounter,
+	DangerLevel,
+	Effect,
+	Note,
+	RolledLightMishap,
+	RoundState
+} from '$lib/types';
 
 export const ENCOUNTER_CHECK_INTERVAL: Record<DangerLevel, number | null> = {
 	safe: null,
@@ -138,6 +145,10 @@ export function addNote(state: RoundState, text: string): RoundState {
 	return { ...state, notes: [...state.notes, { round: state.round, text: trimmed, kind: 'gm' }] };
 }
 
+function withHolder(text: string, holder: string): string {
+	return holder === '' ? text : `${text} (torch holder: ${holder})`;
+}
+
 /**
  * Called by the RoundTracker's edge when torch.burnedOut changes. Only
  * burnedOut is read, so "relit" means the end of darkness.
@@ -145,11 +156,29 @@ export function addNote(state: RoundState, text: string): RoundState {
 export function noteTorchChange(
 	state: RoundState,
 	wasBurnedOut: boolean,
-	isBurnedOut: boolean
+	isBurnedOut: boolean,
+	holder = ''
 ): RoundState {
 	if (wasBurnedOut === isBurnedOut) return state;
-	const text = isBurnedOut ? 'Torch went out' : 'Torch relit';
+	const text = withHolder(isBurnedOut ? 'Torch went out' : 'Torch relit', holder);
 	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
+}
+
+/** Called by the RoundTracker's edge when torch.lastMishap changes. */
+export function noteLightMishap(
+	state: RoundState,
+	previous: RolledLightMishap | null,
+	current: RolledLightMishap | null
+): RoundState {
+	if (!current || previous?.id === current.id) return state;
+	const text = withHolder(current.logText, current.holder);
+	return { ...state, notes: withAutoNotes(state, state.round, [text]) };
+}
+
+/** Called by the RoundTracker's edge when torch.holder changes. */
+export function noteHolderChange(state: RoundState, previous: string, current: string): RoundState {
+	if (current === '' || current === previous) return state;
+	return { ...state, notes: withAutoNotes(state, state.round, [`Torch passed to ${current}`]) };
 }
 
 function describeReaction({ reaction }: ConfirmedEncounter): string {
