@@ -148,7 +148,7 @@ export interface TorchState {
 	endsAt: number | null; // epoch ms, set while running
 	pausedRemainingMs: number | null; // set while paused
 	burnedOut: boolean; // set on expiry or when put out, cleared when a torch is lit
-	holder: string; // who holds the torch, '' when nobody is set
+	bearer: string; // who holds the torch, '' when nobody is set
 	lastMishap: RolledLightMishap | null; // until the next roll, a reset or the torch going out
 }
 
@@ -156,7 +156,7 @@ export interface RolledLightMishap {
 	id: string; // tells two identical rolls in a row apart
 	roll: number; // d6
 	logText: string; // carried here because the RoundTracker cannot read the torch's table
-	holder: string; // at the time of the roll
+	bearer: string; // at the time of the roll
 }
 
 export interface Effect {
@@ -268,14 +268,14 @@ has a `gmText` shown to the GM and a `logText` written to the notes.
   time. "Relight" burns on from there, "New torch" replaces it, and it can
   still be adjusted.
 
-### Torch holder
+### Torch bearer
 
-- `holder` is free text from the "Torch holder" field, shown in every torch
+- `bearer` is free text from the "Torch bearer" field, shown in every torch
   state. It is written when the field loses focus or on Enter, so the session
   never sees half a name.
 - It survives "Reset", "New torch" and "Reset rounds", because the same person
   usually lights the next torch. A reload clears it.
-- A roll stores the holder at that moment, so a note added later names the
+- A roll stores the bearer at that moment, so a note added later names the
   right person.
 
 ### Encounter check
@@ -371,10 +371,10 @@ the same, but also wipe the torch and the encounter, and is not obvious.
   through the reaction modifier, and an encounter being over. Notes the GM
   writes are `kind: 'gm'`.
 - The TorchTimer never writes notes. The RoundTracker watches
-  `torch.burnedOut`, `torch.lastMishap` and `torch.holder` and writes the torch
+  `torch.burnedOut`, `torch.lastMishap` and `torch.bearer` and writes the torch
   notes itself, so "relit" only means the end of darkness.
 - Torch going out, relit and light mishap notes end with
-  `(torch holder: Mira)`, left out when nobody is set. A first or different
+  `(torch bearer: Mira)`, left out when nobody is set. A first or different
   name notes `Torch passed to Mira`, a typo fix included. Clearing the field
   adds no note.
 - The EncounterGenerator never writes notes either. The RoundTracker watches

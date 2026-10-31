@@ -11,7 +11,7 @@
 		changeDangerLevel,
 		endEffect,
 		noteEncounterChanges,
-		noteHolderChanges,
+		noteBearerChanges,
 		noteLightMishaps,
 		noteTorchChanges,
 		rollCheck,
@@ -43,7 +43,7 @@
 
 	$effect(noteTorchChanges);
 	$effect(noteLightMishaps);
-	$effect(noteHolderChanges);
+	$effect(noteBearerChanges);
 	$effect(noteEncounterChanges);
 
 	// The RoundTracker is on, so there always is a level.

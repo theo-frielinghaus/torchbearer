@@ -7,7 +7,7 @@ const torch = (burnedOut: boolean): TorchState => ({
 	endsAt: null,
 	pausedRemainingMs: null,
 	burnedOut,
-	holder: '',
+	bearer: '',
 	lastMishap: null
 });
 

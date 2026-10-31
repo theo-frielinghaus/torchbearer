@@ -67,7 +67,7 @@ export function noteTorchChanges(): void {
 	lastBurnedOut = isBurnedOut;
 	// Untracked, so the effect depends on burnedOut only, not on the whole session.
 	untrack(() =>
-		apply((state) => logic.noteTorchChange(state, wasBurnedOut, isBurnedOut, session.torch.holder))
+		apply((state) => logic.noteTorchChange(state, wasBurnedOut, isBurnedOut, session.torch.bearer))
 	);
 }
 
@@ -82,15 +82,15 @@ export function noteLightMishaps(): void {
 	untrack(() => apply((state) => logic.noteLightMishap(state, previous, current)));
 }
 
-let lastHolder = session.torch.holder;
+let lastBearer = session.torch.bearer;
 
 /** Run inside an $effect: notes the torch being passed on. */
-export function noteHolderChanges(): void {
-	const current = session.torch.holder;
-	const previous = lastHolder;
-	lastHolder = current;
-	// Untracked, so the effect depends on the holder only, not on the whole session.
-	untrack(() => apply((state) => logic.noteHolderChange(state, previous, current)));
+export function noteBearerChanges(): void {
+	const current = session.torch.bearer;
+	const previous = lastBearer;
+	lastBearer = current;
+	// Untracked, so the effect depends on the bearer only, not on the whole session.
+	untrack(() => apply((state) => logic.noteBearerChange(state, previous, current)));
 }
 
 let lastEncounter: ConfirmedEncounter | null = $state.snapshot(session.encounter);

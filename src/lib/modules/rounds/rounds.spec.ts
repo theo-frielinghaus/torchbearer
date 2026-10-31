@@ -17,7 +17,7 @@ import {
 	isEncounterCheckDue,
 	nextRound,
 	noteEncounterChange,
-	noteHolderChange,
+	noteBearerChange,
 	noteLightMishap,
 	noteTorchChange,
 	removeEffect,
@@ -702,16 +702,16 @@ describe('noteTorchChange', () => {
 	});
 });
 
-describe('noteTorchChange with a torch holder', () => {
-	it('names the holder when the torch goes out', () => {
+describe('noteTorchChange with a torch bearer', () => {
+	it('names the bearer when the torch goes out', () => {
 		expect(noteTorchChange(state({ round: 4 }), false, true, 'Mira').notes).toEqual([
-			autoNote(4, 'Torch went out (torch holder: Mira)')
+			autoNote(4, 'Torch went out (torch bearer: Mira)')
 		]);
 	});
 
-	it('names the holder when the torch is relit', () => {
+	it('names the bearer when the torch is relit', () => {
 		expect(noteTorchChange(state({ round: 6 }), true, false, 'Mira').notes).toEqual([
-			autoNote(6, 'Torch relit (torch holder: Mira)')
+			autoNote(6, 'Torch relit (torch bearer: Mira)')
 		]);
 	});
 
@@ -730,7 +730,7 @@ describe('noteLightMishap', () => {
 		id: 'm1',
 		roll: 4,
 		logText: 'Light mishap: Water',
-		holder: '',
+		bearer: '',
 		...overrides
 	});
 
@@ -742,10 +742,10 @@ describe('noteLightMishap', () => {
 		]);
 	});
 
-	it('names the holder at the time of the roll', () => {
-		const rolled = mishap({ holder: 'Mira' });
+	it('names the bearer at the time of the roll', () => {
+		const rolled = mishap({ bearer: 'Mira' });
 		expect(noteLightMishap(state(), null, rolled).notes).toEqual([
-			autoNote(1, 'Light mishap: Water (torch holder: Mira)')
+			autoNote(1, 'Light mishap: Water (torch bearer: Mira)')
 		]);
 	});
 
@@ -786,26 +786,26 @@ describe('noteLightMishap', () => {
 	});
 });
 
-// Its edge watches torch.holder, which only changes when the field loses focus.
+// Its edge watches torch.bearer, which only changes when the field loses focus.
 // A typo fix counts as a handover for now.
-describe('noteHolderChange', () => {
+describe('noteBearerChange', () => {
 	it('adds a note in the current round for a first name', () => {
 		const notes = [gmNote(1, 'Entered the crypt')];
-		expect(noteHolderChange(state({ round: 2, notes }), '', 'Mira').notes).toEqual([
+		expect(noteBearerChange(state({ round: 2, notes }), '', 'Mira').notes).toEqual([
 			...notes,
 			autoNote(2, 'Torch passed to Mira')
 		]);
 	});
 
 	it('adds a note for a different name', () => {
-		expect(noteHolderChange(state(), 'Mira', 'Tobin').notes).toEqual([
+		expect(noteBearerChange(state(), 'Mira', 'Tobin').notes).toEqual([
 			autoNote(1, 'Torch passed to Tobin')
 		]);
 	});
 
 	it('adds no note when the field is cleared, because nothing happened in the game', () => {
 		const s = state();
-		expect(noteHolderChange(s, 'Mira', '')).toEqual(s);
+		expect(noteBearerChange(s, 'Mira', '')).toEqual(s);
 	});
 
 	it.each([
@@ -813,7 +813,7 @@ describe('noteHolderChange', () => {
 		['still nobody', '', '']
 	])('does nothing for %s', (_, previous, current) => {
 		const s = state();
-		expect(noteHolderChange(s, previous, current)).toEqual(s);
+		expect(noteBearerChange(s, previous, current)).toEqual(s);
 	});
 
 	it('changes nothing but the notes', () => {
@@ -824,7 +824,7 @@ describe('noteHolderChange', () => {
 			roundsSinceCheck: 2,
 			history: [snapshotOf(state())]
 		});
-		expect(noteHolderChange(s, '', 'Mira')).toEqual({
+		expect(noteBearerChange(s, '', 'Mira')).toEqual({
 			...s,
 			notes: [autoNote(3, 'Torch passed to Mira')]
 		});
