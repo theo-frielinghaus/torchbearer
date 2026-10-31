@@ -12,7 +12,8 @@ This is not a campaign manager. All data lives only for the current session.
 - **No persistence beyond the session.** Data loss is explicitly accepted. No
   IndexedDB, no sync, no recovery after reload. `localStorage` is used only for
   settings (active modules, timer defaults) and encounter tables (including
-  their `used` flags), never for session data.
+  their `used` flags), never for session data. The service worker's cache holds
+  only the app's own files (see [PWA](#pwa)).
 - **Usable at the table.** Mostly used on a phone, often one-handed, often under
   time pressure. Large touch targets, high contrast, no nested menus for
   frequent actions.
@@ -35,7 +36,11 @@ This is not a campaign manager. All data lives only for the current session.
 ## Structure
 
 ```
+static/
+  manifest.webmanifest    web app manifest
+  icons/                  app icons, exported once from favicon.svg
 src/
+  service-worker.ts       caches the app for offline use
   routes/
     +layout.ts            ssr = false, prerender = false
     +layout.svelte        status bar, banners
@@ -597,6 +602,37 @@ export interface EncounterTable {
   trivial. The exception is deleting the last table, which leaves the default
   table.
 
+## PWA
+
+The app is installable and starts with no network once it has been opened one
+time. A first visit with no network is impossible and out of scope.
+
+- Offline covers the app's files only. Session data is still lost on a reload
+  or when the browser kills the tab, online or not.
+- `src/service-worker.ts` uses SvelteKit's built-in support, with no dependency.
+  It precaches all app files and serves them cache-first. Navigations get the
+  cached app. It does nothing in development.
+- Updates never interrupt a session, because a reload would wipe it. A new
+  version downloads in the background and takes over once every TorchBearer tab
+  or window has closed. No `skipWaiting`, no forced reload, no update notice.
+- The app has no install button and no "ready for offline" indicator. Installing
+  is left to the browser and explained in the README.
+- The exception is a notice in the table editor, hidden when the app runs
+  installed: Safari deletes stored data after 7 days of Safari use without
+  interaction with the site, and installed apps are not expected to lose theirs.
+  The tables are the one thing a GM puts work into, and there is no export.
+- When installed, the app requests persistent storage once at startup and
+  ignores the result. In a browser tab it does not ask, so no browser prompts
+  for permission.
+- The manifest uses fixed colors matching the app background. The danger tint
+  stays in the app's own status bar, not the system bar: competing color signals
+  become unreadable. The orientation is not locked, because wide screens show
+  columns.
+- The service worker contains no rules, so it has no specs. Checked by hand:
+  install, cold start in airplane mode, a new version leaving an open session
+  alone, and the new version loading after closing the app.
+- Production must be served over HTTPS: service workers do not run otherwise.
+
 ## Stored formats
 
 What is in `localStorage` outlives an app update, so its format is versioned.
@@ -768,7 +804,7 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 
 Do not prepare for these, do not design around them, do not leave TODOs for
 them: TreasureRoller, CombatTracker, ExpTracker, multi-device sync, user
-accounts, PWA/offline support, Screen Wake Lock.
+accounts, Screen Wake Lock.
 
 "Own table (roll only)" for the EncounterGenerator is planned but not now: a
 choice in the table picker for GMs using a handwritten or published table. It

@@ -35,6 +35,7 @@
 	const input = 'min-h-12 min-w-0 rounded-xl border-2 border-stone-300 px-3 text-lg';
 	// One tap for the usual table dice; anything else can be typed.
 	const commonDice = ['d6', 'd8', 'd10', 'd12', 'd20', 'd100', '2d6', '3d6'];
+	const installed = window.matchMedia('(display-mode: standalone)').matches;
 
 	function toDraft(table: EncounterTable): Draft {
 		return {
@@ -194,6 +195,13 @@
 <div class="flex flex-col gap-6">
 	<div class="flex flex-col gap-2">
 		<h3 class="text-lg font-bold">Encounter tables</h3>
+		{#if !installed}
+			<p class="rounded-xl bg-amber-100 p-3 text-amber-950">
+				On iPhone, iPad and Mac, Safari can delete your tables if you don't open TorchBearer for 7
+				days of using Safari. Add it to your Home Screen to keep them, then build your tables there.
+				Tables made in Safari may not carry over.
+			</p>
+		{/if}
 		<div class="flex gap-2">
 			<select
 				class="{input} flex-1"
