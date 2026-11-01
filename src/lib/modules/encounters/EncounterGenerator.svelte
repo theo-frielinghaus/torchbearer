@@ -24,7 +24,7 @@
 	const active = $derived(session.encounter?.status === 'active' ? session.encounter : null);
 </script>
 
-<section class="flex flex-1 flex-col gap-6 p-4">
+<section class="flex flex-1 flex-col gap-6 p-4 lg:mx-auto lg:w-full lg:max-w-2xl">
 	<h2 class="text-xl font-bold">Encounter Generator</h2>
 
 	{#if encounterView.tables.length > 1}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { ModuleId } from '$lib/types';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import TorchTimer from '$lib/modules/torch/TorchTimer.svelte';
@@ -43,6 +44,15 @@
 	]);
 	const tabs = $derived(allTabs.filter((tab) => settings.modules[tab.id]));
 
+	// Tailwind's lg. CSS alone cannot decide this: the effect limit depends on the lanes too.
+	const wide = new MediaQuery('min-width: 64rem');
+	const lanes = $derived.by((): 1 | 2 | 3 => {
+		if (!wide.current || modules.length === 3) return 1;
+		return modules.length === 1 ? 3 : 2;
+	});
+	// Next to another module, the RoundTracker takes two of three columns.
+	const sharesWithRounds = $derived(settings.modules.rounds && modules.length === 2);
+
 	// Literal class names, so Tailwind finds them.
 	const columns = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3'];
 
@@ -52,7 +62,7 @@
 
 <main
 	class="flex flex-1 flex-col lg:grid lg:divide-x lg:divide-stone-300 lg:pb-0 {columns[
-		modules.length
+		sharesWithRounds ? 3 : modules.length
 	]} {modules.length > 1 ? 'pb-20' : ''}"
 >
 	{#if settings.modules.torch}
@@ -61,8 +71,9 @@
 		</div>
 	{/if}
 	{#if settings.modules.rounds}
-		<div class={column('rounds')}>
+		<div class="{column('rounds')} {sharesWithRounds ? 'lg:col-span-2' : ''}">
 			<RoundTracker
+				{lanes}
 				onrollencounter={settings.modules.encounters && encounterView.checkPending
 					? rollEncounterFromCheck
 					: undefined}
