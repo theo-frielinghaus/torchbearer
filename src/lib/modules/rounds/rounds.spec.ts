@@ -42,7 +42,8 @@ import {
 	setCombatMode,
 	skipEncounterCheck,
 	undo,
-	visibleEffects
+	visibleEffects,
+	wideEffectLimit
 } from './rounds';
 import { createInitialSessionState } from '$lib/stores/initial-session';
 
@@ -1997,6 +1998,52 @@ describe('visibleEffects with focus and free text', () => {
 		const visible = visibleEffects(effects, false);
 		expect(ids(visible.shown)).toEqual(['a', 'b', 'c']);
 		expect(visible.hidden).toBe(1);
+	});
+});
+
+// With its own lane the list keeps to about one screen: expired and focus effects
+// always show, so the running effects get the room they leave.
+describe('wideEffectLimit', () => {
+	const ids = (effects: Effect[]) => effects.map((e) => e.id);
+	const running = (count: number) => [...Array(count).keys()].map((i) => effect(`r${i}`, i + 1));
+	const focus = (id: string) => focusEffect(id, `Caster ${id}`, `Spell ${id}`);
+	const failed: Effect = { ...focusEffect('f', 'Alice', 'Bless'), remaining: 0 };
+
+	it('is nine without any effects', () => {
+		expect(wideEffectLimit([])).toBe(9);
+	});
+
+	it('stays nine however many running effects there are', () => {
+		expect(wideEffectLimit(running(20))).toBe(9);
+	});
+
+	it('does not count free text as taking room', () => {
+		expect(wideEffectLimit([textEffect('t', 'Curse', '2 days')])).toBe(9);
+	});
+
+	it('gets lower with every expired effect', () => {
+		expect(wideEffectLimit([effect('x', 0), effect('y', 0), ...running(4)])).toBe(7);
+	});
+
+	it('gets lower with every running focus', () => {
+		expect(wideEffectLimit([focus('o1'), focus('o2'), ...running(4)])).toBe(7);
+	});
+
+	it('counts a failed focus once', () => {
+		expect(wideEffectLimit([failed])).toBe(8);
+	});
+
+	// Running effects must not disappear behind "Show more" entirely.
+	it('never goes below the normal limit of three', () => {
+		const focused = [...Array(12).keys()].map((i) => focus(`o${i}`));
+		expect(wideEffectLimit(focused)).toBe(EFFECT_LIMIT);
+	});
+
+	it('lets the list show nine effects together with visibleEffects', () => {
+		const effects = [focus('o1'), effect('x', 0), ...running(10)];
+		const visible = visibleEffects(effects, false, wideEffectLimit(effects));
+		expect(ids(visible.shown)).toEqual(['x', 'o1', 'r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6']);
+		expect(visible.hidden).toBe(3);
 	});
 });
 
