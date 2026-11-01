@@ -62,6 +62,10 @@
 	// Remembers its round, so "Next round" closes the editor without saving.
 	let editing = $state<{ id: string; round: number; name: string; duration: string } | null>(null);
 	const editor = $derived(editing?.round === round ? editing : null);
+	// Forgets it too, or undoing back to that round would reopen the old editor.
+	$effect(() => {
+		if (editing && editing.round !== round) editing = null;
+	});
 
 	// A prompt replaces its card to keep the list short. While that effect is being
 	// edited it is the other way round, because the editor lives in the list.
