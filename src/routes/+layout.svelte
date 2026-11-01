@@ -70,6 +70,9 @@
 	<title>TorchBearer</title>
 </svelte:head>
 
+<!-- Browsers show their own text here. The export hint is in the RoundTracker. -->
+<svelte:window onbeforeunload={(event) => event.preventDefault()} />
+
 <div class="flex min-h-dvh flex-col bg-stone-50 text-stone-900">
 	<StatusBar
 		timer={settings.modules.torch ? torchView.remaining : null}
