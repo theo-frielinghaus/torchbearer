@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { DangerLevel } from '$lib/types';
+	import SwordsIcon from './SwordsIcon.svelte';
 
 	interface Props {
 		timer: string | null; // null hides the timer slot
@@ -50,7 +51,7 @@
 		<span
 			class="flex min-h-14 items-center gap-2 py-3 text-2xl font-bold motion-safe:animate-attention"
 		>
-			<span class="flex size-7 items-center justify-center" aria-hidden="true">⚔</span>
+			<SwordsIcon class="size-7" />
 			<span class="sr-only lg:not-sr-only">Combat</span>
 		</span>
 	{/if}
