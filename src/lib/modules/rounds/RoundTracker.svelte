@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SwordsIcon from '$lib/components/SwordsIcon.svelte';
 	import { effectiveDanger } from '$lib/danger';
 	import { session } from '$lib/stores/session.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
@@ -169,11 +170,12 @@
 
 	<button
 		type="button"
-		class={toggle(session.combatMode)}
+		class="{toggle(session.combatMode)} flex items-center justify-center gap-2"
 		aria-pressed={session.combatMode}
 		onclick={() => changeCombatMode(!session.combatMode)}
 	>
-		⚔ Combat mode: {session.combatMode ? 'on' : 'off'}
+		<SwordsIcon class="size-5" />
+		Combat mode: {session.combatMode ? 'on' : 'off'}
 	</button>
 
 	<div class="flex flex-col gap-2">
