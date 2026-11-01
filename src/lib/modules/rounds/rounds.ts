@@ -362,20 +362,30 @@ export function passFocusCheck(state: RoundState, id: string): RoundState {
 	};
 }
 
-/** Check and missed count stay as they are, so restoring the focus brings them back. */
+/**
+ * Check and missed count stay as they are, so restoring the focus brings them
+ * back. An expired effect is out of any conflict it had, and one that was never
+ * logged never started, so it has no end to log either.
+ */
 function loseFocus(state: RoundState, lost: readonly Effect[]): RoundState {
 	const ids = new Set(lost.map((effect) => effect.id));
-	const notes = lost.map(
-		(effect): Note => ({
-			round: state.round,
-			text: `${effect.focus?.caster} lost focus on: ${effect.name}`,
-			kind: 'auto',
-			effectId: effect.id
-		})
-	);
+	const notes = lost
+		.filter((effect) => effect.focus?.startLogged)
+		.map(
+			(effect): Note => ({
+				round: state.round,
+				text: `${effect.focus?.caster} lost focus on: ${effect.name}`,
+				kind: 'auto',
+				effectId: effect.id
+			})
+		);
 	return {
 		...state,
-		effects: state.effects.map((e) => (ids.has(e.id) ? { ...e, remaining: 0 } : e)),
+		effects: state.effects.map((effect) => {
+			if (!effect.focus || !ids.has(effect.id)) return effect;
+			const conflict = effect.focus.conflict === 'open' ? 'none' : effect.focus.conflict;
+			return { ...effect, remaining: 0, focus: { ...effect.focus, conflict } };
+		}),
 		notes: [...state.notes, ...notes]
 	};
 }
@@ -386,10 +396,13 @@ export function failFocusCheck(state: RoundState, id: string): RoundState {
 	return settleConflicts(loseFocus(state, [effect]));
 }
 
-/** Only a focus that lost out, and only while its character has no other running focus. */
+/**
+ * Only a focus that lost out after it started, and only while its character has
+ * no other running focus.
+ */
 export function canRestoreFocus(effects: readonly Effect[], id: string): boolean {
 	const effect = effects.find((e) => e.id === id);
-	if (!effect?.focus || effect.remaining !== 0) return false;
+	if (!effect?.focus || effect.remaining !== 0 || !effect.focus.startLogged) return false;
 	return matchesOf(effects, effect).length === 0;
 }
 
