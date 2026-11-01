@@ -427,10 +427,11 @@ characters or fewer on either side only an exact match counts.
 - Both cards turn red, overriding blue, with the slow pulse of "Darkness" (no
   blinking, no pulse under `prefers-reduced-motion`). One bar per new effect
   names every match, and shows on the Rounds tab.
-- "Keep new" expires every match, with no banner. "Keep old" removes the new
-  effect. "Ignore" keeps all of them, whatever the reason (different characters,
-  a homebrew rule), and is remembered on the new effect until its character is
-  edited.
+- "Keep new" expires every match, with no banner. A match whose start was never
+  logged writes no "lost focus" note and offers no "Undo": it never started.
+  "Keep old" removes the new effect. "Ignore" keeps all of them, whatever the
+  reason (different characters, a homebrew rule), and is remembered on the new
+  effect until its character is edited.
 - While open, the new effect's start is not logged. It is logged in the round
   the conflict ends, however it ends, because a note cannot be backdated: notes
   are grouped by consecutive rounds. Removed as "new", it is never logged.
