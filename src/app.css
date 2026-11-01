@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+@layer base {
+	/* Anything can be typed at the table, and a long word must not run into the next column. */
+	body {
+		overflow-wrap: break-word;
+	}
+}
+
 @theme {
 	/* Slow and shallow on purpose: noticeable at a glance, not distracting for a whole session. */
 	--animate-attention: attention 3s ease-in-out infinite;
