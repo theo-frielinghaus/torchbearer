@@ -647,6 +647,36 @@ describe('visibleEffects', () => {
 		visibleEffects(effects, true);
 		expect(effects).toEqual(before);
 	});
+
+	// A wider layout has room for more before the list collapses.
+	describe('with a given limit', () => {
+		const running = (count: number) => [...Array(count).keys()].map((i) => effect(`r${i}`, i + 1));
+
+		it('shows everything up to that limit', () => {
+			const effects = running(6);
+			expect(visibleEffects(effects, false, 6)).toEqual({ shown: effects, hidden: 0 });
+		});
+
+		it('hides the running effects beyond that limit', () => {
+			const effects = running(8);
+			expect(visibleEffects(effects, false, 6)).toEqual({
+				shown: effects.slice(0, 6),
+				hidden: 2
+			});
+		});
+
+		it('does not count expired effects towards that limit', () => {
+			const effects = [effect('x', 0), ...running(7)];
+			const visible = visibleEffects(effects, false, 6);
+			expect(ids(visible.shown)).toEqual(['x', 'r0', 'r1', 'r2', 'r3', 'r4', 'r5']);
+			expect(visible.hidden).toBe(1);
+		});
+
+		it('shows every effect when expanded, whatever the limit', () => {
+			const effects = running(8);
+			expect(visibleEffects(effects, true, 6)).toEqual({ shown: effects, hidden: 0 });
+		});
+	});
 });
 
 describe('addNote', () => {
