@@ -11,6 +11,7 @@
 	interface Props {
 		effects: readonly Effect[];
 		round: number;
+		limit?: number; // running effects shown before the list collapses
 		onadd: (name: string, duration: string) => void;
 		onedit: (id: string, name: string, duration: string) => void;
 		onremove: (id: string) => void;
@@ -24,6 +25,7 @@
 	let {
 		effects,
 		round,
+		limit,
 		onadd,
 		onedit,
 		onremove,
@@ -35,9 +37,9 @@
 	}: Props = $props();
 
 	let expanded = $state(false);
-	const visible = $derived(visibleEffects(effects, expanded));
+	const visible = $derived(visibleEffects(effects, expanded, limit));
 	// Counted collapsed, so "Show less" goes away once nothing would be hidden.
-	const more = $derived(visibleEffects(effects, false).hidden);
+	const more = $derived(visibleEffects(effects, false, limit).hidden);
 
 	const dueChecks = $derived(dueFocusChecks(effects));
 	const conflicts = $derived(focusConflicts(effects));

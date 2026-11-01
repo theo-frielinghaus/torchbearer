@@ -451,6 +451,14 @@ export function getBannerEffects(effects: readonly Effect[]): Effect[] {
 
 /** Running effects shown before the list collapses. */
 export const EFFECT_LIMIT = 3;
+/** Rows that fit on about one screen when the effects have a whole lane. */
+const WIDE_EFFECT_ROWS = 9;
+
+/** Expired and focus effects always show, so running effects get the rows they leave. */
+export function wideEffectLimit(effects: readonly Effect[]): number {
+	const always = getExpiredEffects(effects).length + effects.filter(isRunningFocus).length;
+	return Math.max(EFFECT_LIMIT, WIDE_EFFECT_ROWS - always);
+}
 
 function roundsLeft(effect: Effect): number {
 	return effect.remaining ?? Infinity;
@@ -462,7 +470,8 @@ function roundsLeft(effect: Effect): number {
  */
 export function visibleEffects(
 	effects: readonly Effect[],
-	expanded: boolean
+	expanded: boolean,
+	limit: number = EFFECT_LIMIT
 ): { shown: Effect[]; hidden: number } {
 	const expired = getExpiredEffects(effects);
 	// toSorted is stable, so equal effects keep the order they were added.
@@ -476,11 +485,10 @@ export function visibleEffects(
 			return left === right ? 0 : left - right;
 		});
 	const always = [...expired, ...focus];
-	if (expanded || others.length <= EFFECT_LIMIT)
-		return { shown: [...always, ...others], hidden: 0 };
+	if (expanded || others.length <= limit) return { shown: [...always, ...others], hidden: 0 };
 	return {
-		shown: [...always, ...others.slice(0, EFFECT_LIMIT)],
-		hidden: others.length - EFFECT_LIMIT
+		shown: [...always, ...others.slice(0, limit)],
+		hidden: others.length - limit
 	};
 }
 

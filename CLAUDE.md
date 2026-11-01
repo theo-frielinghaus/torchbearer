@@ -371,6 +371,9 @@ the same, but also wipe the torch and the encounter, and is not obvious.
 - Only three running effects show until the GM expands the list ("Show n
   more"), so the notes stay close. Expired and focus effects always show and
   do not count towards the three. The expanded state is UI state only.
+- When the effects have their own lane, the list keeps to about one screen:
+  nine rows, minus one for each expired or focus effect, but always room for
+  three running effects.
 
 The duration field is one line of text and never refuses what is typed. Trimmed,
 it means, in this order (`effect-input.ts`):
@@ -649,7 +652,15 @@ README).
   focus check is due or a focus conflict is open).
   With two active modules the bar has two columns, with one module it
   disappears.
-- Wide screens: all active modules side by side as columns.
+- Wide screens: all active modules side by side as columns. Content stops at
+  40rem and is centred, so nothing stretches with fewer modules on.
+  - All three on: three equal columns, the RoundTracker in one lane.
+  - RoundTracker and one other: the other takes a third, the RoundTracker two
+    thirds in two lanes (notes and export on the right).
+  - RoundTracker alone: three lanes (up to the encounter check, effects, notes
+    and export).
+  - The page tells the RoundTracker its lanes as a number, so it still does not
+    know which other modules are on.
 - Notices are banners, not toasts. Collapse from the third one on.
   - A banner is only for a notice that needs the GM somewhere else than where
     it happens. The encounter check (due, result) is not a banner: it shows

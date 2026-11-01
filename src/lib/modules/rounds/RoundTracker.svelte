@@ -5,7 +5,12 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import type { DangerLevel, Note } from '$lib/types';
 	import EffectList from './EffectList.svelte';
-	import { ENCOUNTER_CHECK_INTERVAL, formatNotes, isEncounterCheckDue } from './rounds';
+	import {
+		ENCOUNTER_CHECK_INTERVAL,
+		formatNotes,
+		isEncounterCheckDue,
+		wideEffectLimit
+	} from './rounds';
 	import {
 		acceptFocusConflict,
 		advanceRound,
@@ -35,9 +40,19 @@
 		 * The RoundTracker does not know which module that is.
 		 */
 		onrollencounter?: () => void;
+		/** How many columns the page has room for. */
+		lanes: 1 | 2 | 3;
 	}
 
-	let { onrollencounter }: Props = $props();
+	let { onrollencounter, lanes }: Props = $props();
+
+	// Literal class names, so Tailwind finds them. A lane is as wide as a capped module.
+	const laneLayout = {
+		1: 'flex flex-col lg:mx-auto lg:w-full lg:max-w-2xl',
+		// The second row takes the height of long notes, so the effects stay put.
+		2: 'grid grid-cols-[repeat(2,minmax(0,40rem))] grid-rows-[auto_1fr] justify-center gap-x-8',
+		3: 'grid grid-cols-[repeat(3,minmax(0,40rem))] justify-center gap-x-8'
+	};
 
 	const levels: DangerLevel[] = ['safe', 'unsafe', 'risky', 'deadly'];
 	const button =
@@ -123,93 +138,97 @@
 	}
 </script>
 
-<section class="flex flex-1 flex-col gap-6 p-4">
-	<h2 class="text-xl font-bold">Round Tracker</h2>
+<section class="flex-1 gap-6 p-4 {laneLayout[lanes]}">
+	<div class="flex flex-col gap-6">
+		<h2 class="text-xl font-bold">Round Tracker</h2>
 
-	<div class="flex gap-2">
-		<button
-			type="button"
-			class="min-h-20 flex-1 rounded-xl bg-stone-900 text-2xl font-bold text-white active:bg-stone-700"
-			onclick={advanceRound}
-		>
-			Next round
-		</button>
-		<button
-			type="button"
-			class={button}
-			disabled={session.history.length === 0}
-			onclick={undoRound}
-		>
-			Undo
-		</button>
-	</div>
-
-	<div class="flex flex-col gap-2">
-		<h3 class="text-lg font-bold">Danger level</h3>
-		<div class="grid grid-cols-4 gap-2" role="group" aria-label="Danger level">
-			{#each levels as option (option)}
-				{@const isBase = overridden && option === session.baseDangerLevel}
-				<!-- Tapping always sets the base level, so aria-pressed follows the base. -->
-				<button
-					type="button"
-					class="{toggle(option === level)} capitalize {isBase ? 'border-dashed' : ''}"
-					aria-pressed={option === session.baseDangerLevel}
-					onclick={() => changeDangerLevel(option)}
-				>
-					{option}
-					{#if isBase}<span class="block text-xs font-normal normal-case">base</span>{/if}
-				</button>
-			{/each}
-		</div>
-		{#if overridden}
-			<p class="font-semibold">
-				Deadly while the torch is out. Back to {session.baseDangerLevel} when relit.
-			</p>
-		{/if}
-	</div>
-
-	<button
-		type="button"
-		class="{toggle(session.combatMode)} flex items-center justify-center gap-2"
-		aria-pressed={session.combatMode}
-		onclick={() => changeCombatMode(!session.combatMode)}
-	>
-		<SwordsIcon class="size-5" />
-		Combat mode: {session.combatMode ? 'on' : 'off'}
-	</button>
-
-	<div class="flex flex-col gap-2">
-		<h3 class="text-lg font-bold">Encounter check</h3>
-		<p class={due ? 'font-bold text-red-800' : 'text-stone-600'}>{checkStatus}</p>
 		<div class="flex gap-2">
-			<button type="button" class="{button} flex-1" onclick={rollCheck}>Roll encounter check</button
+			<button
+				type="button"
+				class="min-h-20 flex-1 rounded-xl bg-stone-900 text-2xl font-bold text-white active:bg-stone-700"
+				onclick={advanceRound}
 			>
-			{#if due}
-				<button type="button" class={button} onclick={skipCheck}>Skip</button>
+				Next round
+			</button>
+			<button
+				type="button"
+				class={button}
+				disabled={session.history.length === 0}
+				onclick={undoRound}
+			>
+				Undo
+			</button>
+		</div>
+
+		<div class="flex flex-col gap-2">
+			<h3 class="text-lg font-bold">Danger level</h3>
+			<div class="grid grid-cols-4 gap-2" role="group" aria-label="Danger level">
+				{#each levels as option (option)}
+					{@const isBase = overridden && option === session.baseDangerLevel}
+					<!-- Tapping always sets the base level, so aria-pressed follows the base. -->
+					<button
+						type="button"
+						class="{toggle(option === level)} capitalize {isBase ? 'border-dashed' : ''}"
+						aria-pressed={option === session.baseDangerLevel}
+						onclick={() => changeDangerLevel(option)}
+					>
+						{option}
+						{#if isBase}<span class="block text-xs font-normal normal-case">base</span>{/if}
+					</button>
+				{/each}
+			</div>
+			{#if overridden}
+				<p class="font-semibold">
+					Deadly while the torch is out. Back to {session.baseDangerLevel} when relit.
+				</p>
 			{/if}
 		</div>
-		<!-- Only the current round: older results would read as if they still applied. -->
-		{#if session.lastEncounterCheck?.round === session.round}
-			{@const check = session.lastEncounterCheck}
-			<p class="text-lg">
-				This round: rolled {check.roll},
-				{#if check.encounter}
-					<strong class="text-red-800">encounter!</strong>
-				{:else}
-					no encounter
+
+		<button
+			type="button"
+			class="{toggle(session.combatMode)} flex items-center justify-center gap-2"
+			aria-pressed={session.combatMode}
+			onclick={() => changeCombatMode(!session.combatMode)}
+		>
+			<SwordsIcon class="size-5" />
+			Combat mode: {session.combatMode ? 'on' : 'off'}
+		</button>
+
+		<div class="flex flex-col gap-2">
+			<h3 class="text-lg font-bold">Encounter check</h3>
+			<p class={due ? 'font-bold text-red-800' : 'text-stone-600'}>{checkStatus}</p>
+			<div class="flex gap-2">
+				<button type="button" class="{button} flex-1" onclick={rollCheck}
+					>Roll encounter check</button
+				>
+				{#if due}
+					<button type="button" class={button} onclick={skipCheck}>Skip</button>
 				{/if}
-			</p>
-			{#if check.encounter && onrollencounter}
-				<button type="button" class="{button} self-end" onclick={onrollencounter}>
-					Roll encounter
-				</button>
+			</div>
+			<!-- Only the current round: older results would read as if they still applied. -->
+			{#if session.lastEncounterCheck?.round === session.round}
+				{@const check = session.lastEncounterCheck}
+				<p class="text-lg">
+					This round: rolled {check.roll},
+					{#if check.encounter}
+						<strong class="text-red-800">encounter!</strong>
+					{:else}
+						no encounter
+					{/if}
+				</p>
+				{#if check.encounter && onrollencounter}
+					<button type="button" class="{button} self-end" onclick={onrollencounter}>
+						Roll encounter
+					</button>
+				{/if}
 			{/if}
-		{/if}
+		</div>
 	</div>
 
 	<EffectList
 		effects={session.effects}
 		round={session.round}
+		limit={lanes === 3 ? wideEffectLimit(session.effects) : undefined}
 		onadd={startEffect}
 		onedit={changeEffect}
 		onremove={endEffect}
@@ -220,69 +239,71 @@
 		onaccept={acceptFocusConflict}
 	/>
 
-	<div class="flex flex-col gap-3">
-		<h3 class="text-lg font-bold">Notes</h3>
+	<div class="flex flex-col gap-6 {lanes === 2 ? 'col-start-2 row-span-2 row-start-1' : ''}">
+		<div class="flex flex-col gap-3">
+			<h3 class="text-lg font-bold">Notes</h3>
 
-		<form class="flex gap-2" onsubmit={submitNote}>
-			<input
-				class="min-h-14 min-w-0 flex-1 rounded-xl border-2 border-stone-300 px-3 text-lg"
-				placeholder="Note for round {session.round}"
-				aria-label="Note"
-				bind:value={noteText}
-			/>
-			<button type="submit" class={button}>Add</button>
-		</form>
+			<form class="flex gap-2" onsubmit={submitNote}>
+				<input
+					class="min-h-14 min-w-0 flex-1 rounded-xl border-2 border-stone-300 px-3 text-lg"
+					placeholder="Note for round {session.round}"
+					aria-label="Note"
+					bind:value={noteText}
+				/>
+				<button type="submit" class={button}>Add</button>
+			</form>
 
-		{#each noteGroups as group (group.round)}
-			<div>
-				<h4 class="font-semibold text-stone-600">Round {group.round}</h4>
-				<ul class="list-disc pl-6">
-					{#each group.notes as note, index (index)}
-						<li class="whitespace-pre-line {note.kind === 'auto' ? 'text-stone-600 italic' : ''}">
-							{note.text}
-						</li>
-					{/each}
-				</ul>
+			{#each noteGroups as group (group.round)}
+				<div>
+					<h4 class="font-semibold text-stone-600">Round {group.round}</h4>
+					<ul class="list-disc pl-6">
+						{#each group.notes as note, index (index)}
+							<li class="whitespace-pre-line {note.kind === 'auto' ? 'text-stone-600 italic' : ''}">
+								{note.text}
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+
+			<div class="grid grid-cols-2 gap-2">
+				<button
+					type="button"
+					class={button}
+					disabled={session.notes.length === 0}
+					onclick={copyNotes}
+				>
+					{copyResult === 'copied'
+						? 'Copied'
+						: copyResult === 'failed'
+							? 'Copy failed'
+							: 'Copy notes'}
+				</button>
+				<button
+					type="button"
+					class={button}
+					disabled={session.notes.length === 0}
+					onclick={downloadNotes}
+				>
+					Download .txt
+				</button>
 			</div>
-		{/each}
+			<p class="text-stone-600">
+				Notes are lost when this tab closes or reloads. Export to keep them.
+			</p>
+		</div>
 
-		<div class="grid grid-cols-2 gap-2">
+		<div class="mt-6 flex flex-col gap-2 border-t-2 border-stone-300 pt-6">
+			<p class="text-stone-600">
+				Starts over at round 1 and clears notes and effects. Export the notes first.
+			</p>
 			<button
 				type="button"
-				class={button}
-				disabled={session.notes.length === 0}
-				onclick={copyNotes}
+				class="{button} self-start {resetArmed ? 'border-red-800 text-red-800' : ''}"
+				onclick={tapReset}
 			>
-				{copyResult === 'copied'
-					? 'Copied'
-					: copyResult === 'failed'
-						? 'Copy failed'
-						: 'Copy notes'}
-			</button>
-			<button
-				type="button"
-				class={button}
-				disabled={session.notes.length === 0}
-				onclick={downloadNotes}
-			>
-				Download .txt
+				{resetArmed ? 'Tap again to reset' : 'Reset rounds'}
 			</button>
 		</div>
-		<p class="text-stone-600">
-			Notes are lost when this tab closes or reloads. Export to keep them.
-		</p>
-	</div>
-
-	<div class="mt-6 flex flex-col gap-2 border-t-2 border-stone-300 pt-6">
-		<p class="text-stone-600">
-			Starts over at round 1 and clears notes and effects. Export the notes first.
-		</p>
-		<button
-			type="button"
-			class="{button} self-start {resetArmed ? 'border-red-800 text-red-800' : ''}"
-			onclick={tapReset}
-		>
-			{resetArmed ? 'Tap again to reset' : 'Reset rounds'}
-		</button>
 	</div>
 </section>
