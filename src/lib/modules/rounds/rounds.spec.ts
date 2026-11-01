@@ -1511,6 +1511,54 @@ describe('focus conflict', () => {
 			expect(find(kept, 'c').remaining).toBeNull();
 		});
 
+		describe('with several open conflicts', () => {
+			const threeOpen = () => enter(conflicting(), 'c', 'Light', 'Alice');
+
+			it('leaves no conflict behind on a match that is now expired', () => {
+				const kept = keepNewFocus(threeOpen(), 'c');
+				expect(getExpiredEffects(kept.effects).map((e) => e.id)).toEqual(['a', 'b']);
+				expect(conflictIds(kept)).toEqual([]);
+			});
+
+			it('makes the first check of the kept effect due the following round', () => {
+				const kept = keepNewFocus(threeOpen(), 'c');
+				expect(dueFocusChecks(nextRound(kept).effects).map((e) => e.id)).toEqual(['c']);
+			});
+
+			it('writes no "lost focus" note for a match whose start was never logged', () => {
+				expect(keepNewFocus(threeOpen(), 'c').notes).toEqual([
+					blessNote(),
+					lostFocusNote(1, 'Alice lost focus on: Bless', 'a'),
+					autoNote(1, 'Alice focuses on: Light')
+				]);
+			});
+
+			it('can keep an effect that is not the newest', () => {
+				const kept = keepNewFocus(threeOpen(), 'b');
+				expect(getExpiredEffects(kept.effects).map((e) => e.id)).toEqual(['a', 'c']);
+				expect(conflictIds(kept)).toEqual([]);
+				expect(kept.notes).toEqual([
+					blessNote(),
+					lostFocusNote(1, 'Alice lost focus on: Bless', 'a'),
+					autoNote(1, 'alice! focuses on: Shield')
+				]);
+			});
+
+			it('still writes the note for a match that was logged before it was edited', () => {
+				const two = enter(enter(state(), 'a', 'Bless', 'Alice'), 'b', 'Shield', 'Bob');
+				const editedIntoConflict = edit(two, 'b', 'Shield', 'Alice');
+				const kept = keepNewFocus(enter(editedIntoConflict, 'c', 'Light', 'Alice'), 'c');
+				expect(kept.notes).toContainEqual(lostFocusNote(1, 'Alice lost focus on: Shield', 'b'));
+				expect(conflictIds(kept)).toEqual([]);
+			});
+
+			it('offers no way back for an effect that never started', () => {
+				const removed = removeEffect(keepNewFocus(threeOpen(), 'c'), 'c');
+				expect(canRestoreFocus(removed.effects, 'b')).toBe(false);
+				expect(canRestoreFocus(removed.effects, 'a')).toBe(true);
+			});
+		});
+
 		it('does not offer to bring the old focus back', () => {
 			expect(canRestoreFocus(keepNewFocus(conflicting(), 'b').effects, 'a')).toBe(false);
 		});
