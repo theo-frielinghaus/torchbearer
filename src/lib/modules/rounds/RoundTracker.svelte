@@ -268,6 +268,9 @@
 				Download .txt
 			</button>
 		</div>
+		<p class="text-stone-600">
+			Notes are lost when this tab closes or reloads. Export to keep them.
+		</p>
 	</div>
 
 	<div class="mt-6 flex flex-col gap-2 border-t-2 border-stone-300 pt-6">

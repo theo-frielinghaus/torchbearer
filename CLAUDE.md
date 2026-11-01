@@ -677,6 +677,9 @@ README).
   RoundTracker: copy to clipboard and `.txt` download, as light Markdown with
   one `## Round n` heading per round that has notes and one `- ` bullet per
   note, in order. Automatic notes are in italics.
+- Leaving the page asks first, through `beforeunload`. Browsers show their own
+  text and most phones skip it when closing, so a permanent hint next to the
+  notes export says that notes are lost on close or reload.
 
 ## Conventions
 
