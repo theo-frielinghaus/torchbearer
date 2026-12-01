@@ -18,7 +18,7 @@
 	let { children } = $props();
 
 	keepScreenAwake();
-	
+
 	// Only when installed: in a browser tab some browsers would prompt for it.
 	if (window.matchMedia('(display-mode: standalone)').matches) {
 		void navigator.storage?.persist();
