@@ -8,8 +8,8 @@ node_modules
 /.svelte-kit
 /build
 
-# Claude
-/.claude
+# Codex
+.codex/
 
 # OS
 .DS_Store

@@ -784,12 +784,12 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 `type(scope): description`.
 
 - Types: `feat` (new behaviour), `fix` (bug fix), `test` (tests only),
-  `refactor` (no behaviour change), `docs` (README, CLAUDE.md, comments),
+  `refactor` (no behaviour change), `docs` (README, AGENTS.md, comments),
   `style` (formatting only), `build` (tooling, dependencies), `ci` (GitHub
   workflows), `chore` (anything else).
 - Scope: the module or package that changed, so the log shows where a change
   lands. Use the folder or file name: `torch`, `rounds`, `encounters`, `dice`,
-  `danger`, `session`, `settings`, `components`, `readme`, `claude`, and
+  `danger`, `session`, `settings`, `components`, `readme`, `agents`, and
   `release` for versioning. Leave the scope out only when a change spans
   several of them.
 - Description: imperative, lower case, no trailing period, at most 72

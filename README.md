@@ -21,7 +21,9 @@ TorchBearer can be installed as an app. Once you have opened it one time, it sta
 
 **Without installing, your tables can be deleted.** Safari (iPhone, iPad and Mac) deletes everything TorchBearer stores after 7 days of Safari use without you opening the app: your encounter tables, struck-through entries, "met" counters, settings and the offline copy of the app. These are days you use Safari, not calendar days, so it may take longer, but it happens without warning and can't be undone. There is no backup or export.
 
-Apps added to the Home Screen count only the days you actually use them, and Apple does not expect their data to be deleted. An installed app may also have separate storage from Safari, so install first and build your tables afterwards.
+Apps added to the Home Screen count only the days you actually use them, and Apple does not expect their data to be deleted. On iOS 27.2, Safari and the installed app keep encounter tables separately: tables created in Safari do not appear in the installed app, and tables created in the installed app do not appear in Safari. Install first and build your tables in the installed app.
+
+Verified manually in the iOS 27.2 iPhone simulator: the tables were separate in both directions. After the installed app had been opened online, it could still be opened and used with the local preview server stopped. This confirms operation without the local server in the simulator; a real-device airplane-mode test remains unverified.
 
 ## Development
 
@@ -42,7 +44,7 @@ npm run build    # static site in build/
 
 ## How this project is built
 
-TorchBearer is built with agentic coding (Claude Code), test-first. [CLAUDE.md](CLAUDE.md) is the specification: new requirements go there first. For new logic, Claude writes the tests first; once they are reviewed and committed, the implementation follows.
+TorchBearer is built with agentic coding (Codex), test-first. [AGENTS.md](AGENTS.md) is the specification: new requirements go there first. For new logic, Codex writes the tests first; once they are reviewed and committed, the implementation follows.
 
 ## Versioning
 
